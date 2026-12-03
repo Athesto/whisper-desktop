@@ -7,10 +7,23 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock, Thread
 
+from diarization import (
+    SPEAKER_STYLES,
+    SpeakerEmbedder,
+    diarize_subtitles,
+    parse_speaker_hint,
+    parse_speaker_names,
+)
+
 
 MODELS = ("tiny", "base", "small")
 LANGUAGES = ("auto", "es", "en", "pt", "fr")
 FORMATS = {"srt": ("srt",), "json": ("json",), "both": ("srt", "json")}
+
+# Dimensiones fijas de la ventana (puedes ajustarlas manualmente aquí)
+WINDOW_WIDTH = 680
+WINDOW_WIDTH_SIDEBAR = 980
+WINDOW_HEIGHT = 560
 
 
 
@@ -22,11 +35,81 @@ def timestamp(seconds):
     return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
 
 
-def format_srt(subtitles):
-    return "".join(
-        f"{index}\n{timestamp(start)} --> {timestamp(end)}\n{line}\n\n"
-        for index, (start, end, line) in enumerate(subtitles, 1)
-    )
+def format_srt(subtitles, speaker_names=None):
+    blocks = []
+    for index, entry in enumerate(subtitles, 1):
+        start, end, line = entry[0], entry[1], entry[2]
+        speaker_id = entry[3] if len(entry) > 3 else None
+        if speaker_id is not None:
+            label = speaker_names.get(speaker_id, speaker_id) if speaker_names is not None else speaker_id
+            label = " ".join(str(label).split())
+            if label:
+                line = f"{label}: {line}"
+        blocks.append(f"{index}\n{timestamp(start)} --> {timestamp(end)}\n{line}\n\n")
+    return "".join(blocks)
+
+
+def parse_diarization_config(raw):
+    if not raw or not raw.get("enabled"):
+        return None
+
+    style = raw.get("style", "names")
+    if style not in SPEAKER_STYLES:
+        raise ValueError("Estilo de interlocutores inválido.")
+
+    raw_count = raw.get("num_speakers")
+    if raw_count in (None, "", "auto"):
+        num_speakers = None
+    else:
+        try:
+            num_speakers = int(raw_count)
+        except (TypeError, ValueError) as error:
+            raise ValueError("El número de interlocutores debe ser un número entero.") from error
+        if num_speakers < 1 or num_speakers > 20:
+            raise ValueError("El número de interlocutores debe estar entre 1 y 20.")
+
+    custom_names_list = list(parse_speaker_names(raw.get("custom_names", "")))
+    seen_names = {name.lower() for name in custom_names_list}
+    hints = []
+
+    for item in raw.get("speakers") or ():
+        if not isinstance(item, dict):
+            raise ValueError("Formato de interlocutor inválido.")
+        name_text = " ".join(str(item.get("name", "")).split())
+        time_text = str(item.get("time", "")).strip()
+        if not name_text and not time_text:
+            continue
+        if not name_text:
+            raise ValueError(f"Escribe el nombre del interlocutor para el tiempo {time_text!r}.")
+        if name_text.lower() not in seen_names:
+            custom_names_list.append(name_text)
+            seen_names.add(name_text.lower())
+        if time_text:
+            hints.append(parse_speaker_hint({"time": time_text, "name": name_text}))
+
+    for item in raw.get("hints") or ():
+        if isinstance(item, dict):
+            time_text = str(item.get("time", "")).strip()
+            name_text = str(item.get("name", "")).strip()
+            if not time_text and not name_text:
+                continue
+        hint = parse_speaker_hint(item)
+        hints.append(hint)
+        if style == "custom" and hint.name.lower() not in seen_names:
+            custom_names_list.append(hint.name)
+            seen_names.add(hint.name.lower())
+
+    custom_names = tuple(custom_names_list)
+    if style == "custom" and num_speakers is None and custom_names:
+        num_speakers = len(custom_names)
+
+    return {
+        "style": style,
+        "num_speakers": num_speakers,
+        "custom_names": custom_names,
+        "hints": tuple(hints),
+        "auto_detect_names": bool(raw.get("auto_detect_names", False)) if style != "custom" else False,
+    }
 
 
 def write_text(path, content, *, replace):
@@ -88,24 +171,34 @@ def load_model(name, device):
     return WhisperModel(name, device=device, compute_type=compute_type)
 
 
-def write_subtitles(path, source, model, language, subtitles):
+def write_subtitles(path, source, model, language, subtitles, speakers=None):
+    speaker_names = {item["id"]: item["name"] for item in speakers} if speakers else None
     if path.suffix == ".srt":
-        content = format_srt(subtitles)
+        content = format_srt(subtitles, speaker_names)
     else:
-        content = json.dumps(
-            {
-                "source": source.name, "model": model, "language": language,
-                "segments": [{"start": a, "end": b, "text": line} for a, b, line in subtitles],
-            },
-            ensure_ascii=False, indent=2,
-        ) + "\n"
+        payload = {"source": source.name, "model": model, "language": language}
+        if speaker_names:
+            payload["speakers"] = speaker_names
+        segments = []
+        for entry in subtitles:
+            start, end, line = entry[0], entry[1], entry[2]
+            item = {"start": start, "end": end, "text": line}
+            if len(entry) > 3 and entry[3] is not None:
+                label = speaker_names.get(entry[3], entry[3]) if speaker_names is not None else entry[3]
+                label = " ".join(str(label).split())
+                if label:
+                    item["speaker"] = label
+            segments.append(item)
+        payload["segments"] = segments
+        content = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     write_text(path, content, replace=False)
 
 
 
-def read_segments(model, source, language, on_progress):
+def read_segments(model, audio_or_source, language, on_progress):
+    audio_input = str(audio_or_source) if isinstance(audio_or_source, Path) else audio_or_source
     segments, info = model.transcribe(
-        str(source), language=None if language == "auto" else language, vad_filter=True,
+        audio_input, language=None if language == "auto" else language, vad_filter=True,
     )
     subtitles = []
     for segment in segments:
@@ -116,20 +209,29 @@ def read_segments(model, source, language, on_progress):
         on_progress(len(subtitles), ratio)
     return subtitles, info.language
 
+
+def decode_source_audio(source):
+    from faster_whisper.audio import decode_audio
+
+    return decode_audio(str(source), sampling_rate=16000)
+
 class Desktop:
     def __init__(self, webview):
         self._webview = webview
         with Path(__file__).with_name("pyproject.toml").open("rb") as manifest:
             self._version = tomllib.load(manifest)["project"]["version"]
         self._window = None
+        self._sidebar_open = False
         self._metal_available = metal_available()
         self._device = None
         self._lock = Lock()
         self._sources = ()
         self._subtitles = []
+        self._speakers = []
         self._results = []
         self._model = None
         self._model_key = None
+        self._embedder = None
         self._state = {"phase": "idle", "message": "Selecciona archivos de video o audio.", "progress": 0}
 
     def choose_files(self):
@@ -156,6 +258,7 @@ class Desktop:
             self._device = None
             self._results = []
             self._subtitles = []
+            self._speakers = []
             self._state = {"phase": "idle", "message": "Listo para transcribir.", "progress": 0}
             return [path.name for path in paths]
 
@@ -176,15 +279,41 @@ class Desktop:
         elif not paths:
             self._window.run_js("window.dispatchEvent(new Event('whisper-files-unavailable'))")
 
+    def set_sidebar(self, is_open):
+        is_open = bool(is_open)
+        if self._window is None or self._sidebar_open == is_open:
+            return False
+        self._sidebar_open = is_open
+        target_width = WINDOW_WIDTH_SIDEBAR if is_open else WINDOW_WIDTH
+        try:
+            self._window.resize(target_width, WINDOW_HEIGHT)
+            return True
+        except Exception:
+            return False
+
     def status(self):
         with self._lock:
             return {
                 **self._state, "version": self._version, "results": self._results.copy(),
                 "metal_available": self._metal_available, "device": self._device,
                 "files": [path.name for path in self._sources],
+                "speakers": [dict(item) for item in self._speakers],
             }
 
-    def start(self, model, language, output_format="srt", use_metal=False):
+    def update_speakers(self, mapping):
+        if not isinstance(mapping, dict):
+            raise ValueError("Mapa de interlocutores inválido.")
+        with self._lock:
+            if self._state["phase"] == "running":
+                return [dict(item) for item in self._speakers]
+            for speaker in self._speakers:
+                speaker_id = speaker["id"]
+                if speaker_id in mapping:
+                    speaker["name"] = " ".join(str(mapping[speaker_id]).split())
+                    speaker["source"] = "edited"
+            return [dict(item) for item in self._speakers]
+
+    def start(self, model, language, output_format="srt", use_metal=False, diarization=None):
         if model not in MODELS or language not in LANGUAGES:
             raise ValueError("Modelo o idioma inválido.")
         if use_metal and not self._metal_available:
@@ -192,6 +321,7 @@ class Desktop:
         device = "mps" if use_metal else "cpu"
         if output_format not in FORMATS:
             raise ValueError("Formato de salida inválido.")
+        diarization_config = parse_diarization_config(diarization)
         with self._lock:
             sources = self._sources
             if not sources or self._state["phase"] == "running":
@@ -211,16 +341,25 @@ class Desktop:
             if self._sources is not sources or self._state["phase"] == "running":
                 return False
             self._subtitles = []
+            self._speakers = []
             self._results = []
             self._device = device
             self._state = {"phase": "running", "message": "Cargando modelo de Whisper…", "progress": None}
             Thread(
-                target=self._transcribe, args=(sources, model, language, directory, FORMATS[output_format], device),
+                target=self._transcribe,
+                args=(sources, model, language, directory, FORMATS[output_format], device, diarization_config),
                 daemon=True,
             ).start()
             return True
 
-    def _transcribe(self, sources, model, language, directory, formats, device):
+    def _ensure_embedder(self):
+        if self._embedder is None:
+            with self._lock:
+                self._state["message"] = "Cargando modelo de identificación de voces…"
+            self._embedder = SpeakerEmbedder()
+        return self._embedder
+
+    def _transcribe(self, sources, model, language, directory, formats, device, diarization_config):
         try:
             model_key = (model, device)
             if self._model_key != model_key:
@@ -229,10 +368,13 @@ class Desktop:
                 self._model = load_model(model, device)
                 self._model_key = model_key
 
+            if diarization_config is not None:
+                self._ensure_embedder()
+
             if directory is None:
-                self._transcribe_single(sources[0], language)
+                self._transcribe_single(sources[0], language, diarization_config)
             else:
-                self._transcribe_batch(sources, model, language, directory, formats)
+                self._transcribe_batch(sources, model, language, directory, formats, diarization_config)
         except Exception as error:
             with self._lock:
                 message = f"No se pudo transcribir. {error}"
@@ -240,38 +382,67 @@ class Desktop:
                     message += " Desmarca el uso de Metal para reintentar con CPU."
                 self._state = {"phase": "error", "message": message, "progress": 0}
 
-    def _transcribe_single(self, source, language):
+    def _transcribe_single(self, source, language, diarization_config):
         with self._lock:
             self._state["message"] = "Analizando el audio…"
+
+        transcribe_weight = 80 if diarization_config else 99
 
         def progress(count, ratio):
             with self._lock:
                 self._state["message"] = f"Transcribiendo · {count} segmentos"
-                self._state["progress"] = min(99, round(100 * ratio))
+                self._state["progress"] = min(transcribe_weight, round(transcribe_weight * ratio))
 
-        subtitles, detected_language = read_segments(self._model, source, language, progress)
+        audio = decode_source_audio(source) if diarization_config else None
+        subtitles, detected_language = read_segments(
+            self._model, audio if audio is not None else source, language, progress,
+        )
+
+        speakers = []
+        if subtitles and diarization_config is not None:
+            def diar_progress(done, total):
+                with self._lock:
+                    self._state["message"] = f"Identificando interlocutores · {done}/{total}"
+                    self._state["progress"] = min(99, 80 + round(19 * done / max(1, total)))
+
+            subtitles, speakers = diarize_subtitles(
+                audio,
+                subtitles,
+                self._embedder,
+                style=diarization_config["style"],
+                num_speakers=diarization_config["num_speakers"],
+                custom_names=diarization_config["custom_names"],
+                hints=diarization_config["hints"],
+                auto_detect_names=diarization_config["auto_detect_names"],
+                on_progress=diar_progress,
+            )
+
         with self._lock:
             self._subtitles = subtitles
+            self._speakers = speakers
+            if subtitles:
+                speaker_note = f" · {len(speakers)} interlocutores" if speakers else ""
+                message = f"{len(subtitles)} segmentos{speaker_note} · Idioma: {detected_language}"
+            else:
+                message = "Whisper no detectó voz en el archivo."
             self._state = {
                 "phase": "done" if subtitles else "empty",
-                "message": (
-                    f"{len(subtitles)} segmentos · Idioma: {detected_language}"
-                    if subtitles else "Whisper no detectó voz en el archivo."
-                ),
+                "message": message,
                 "progress": 100,
             }
 
-    def _transcribe_batch(self, sources, model, language, directory, formats):
+    def _transcribe_batch(self, sources, model, language, directory, formats, diarization_config):
         total = len(sources)
         exported = 0
         failed = 0
         for index, source in enumerate(sources):
             label = f"{index + 1} de {total} · {source.name}"
+            transcribe_share = 0.8 if diarization_config else 1.0
 
             def progress(count, ratio):
                 with self._lock:
                     self._state["message"] = f"{label} · {count} segmentos"
-                    self._state["progress"] = min(99, round(100 * (index + ratio) / total))
+                    self._state["progress"] = min(99, round(100 * (index + ratio * transcribe_share) / total))
 
             with self._lock:
                 self._state["message"] = label
@@ -279,10 +450,32 @@ class Desktop:
 
             saved = []
             try:
-                subtitles, detected_language = read_segments(self._model, source, language, progress)
+                audio = decode_source_audio(source) if diarization_config else None
+                subtitles, detected_language = read_segments(
+                    self._model, audio if audio is not None else source, language, progress,
+                )
+                speakers = []
+                if subtitles and diarization_config is not None:
+                    def diar_progress(done, seg_total):
+                        with self._lock:
+                            self._state["message"] = f"{label} · interlocutores {done}/{seg_total}"
+                            ratio = 0.8 + 0.2 * (done / max(1, seg_total))
+                            self._state["progress"] = min(99, round(100 * (index + ratio) / total))
+
+                    subtitles, speakers = diarize_subtitles(
+                        audio,
+                        subtitles,
+                        self._embedder,
+                        style=diarization_config["style"],
+                        num_speakers=diarization_config["num_speakers"],
+                        custom_names=diarization_config["custom_names"],
+                        hints=diarization_config["hints"],
+                        auto_detect_names=diarization_config["auto_detect_names"],
+                        on_progress=diar_progress,
+                    )
                 if subtitles:
                     for path in batch_destinations(directory, source, formats):
-                        write_subtitles(path, source, model, detected_language, subtitles)
+                        write_subtitles(path, source, model, detected_language, subtitles, speakers=speakers)
                         saved.append(path.name)
                     exported += 1
                 result = {"name": source.name, "message": ", ".join(saved) or "Sin voz detectada", "error": False}
@@ -310,6 +503,7 @@ class Desktop:
             if self._state["phase"] != "done":
                 return None
             subtitles = self._subtitles
+            speakers = [dict(item) for item in self._speakers]
             source = self._sources[0]
         selection = self._window.create_file_dialog(
             self._webview.FileDialog.SAVE,
@@ -330,8 +524,9 @@ class Desktop:
             ):
                 return None
             path = new_path
+        speaker_names = {item["id"]: item["name"] for item in speakers} if speakers else None
         try:
-            write_text(path, format_srt(subtitles), replace=True)
+            write_text(path, format_srt(subtitles, speaker_names), replace=True)
         except OSError as error:
             return {"error": f"No se pudo guardar el archivo. {error}"}
         return {"name": path.name}
@@ -345,6 +540,24 @@ def transcribe_cli(arguments):
     parser.add_argument("--format", choices=FORMATS, default="srt")
     parser.add_argument("--output-dir", type=Path, help="Carpeta de destino; por defecto, la del archivo.")
     parser.add_argument("--device", choices=("cpu", "mps"), default="cpu")
+    parser.add_argument("--diarize", action="store_true", help="Identifica quién habla en cada segmento.")
+    parser.add_argument(
+        "--speaker-style", choices=SPEAKER_STYLES, default="names",
+        help="Formato de nombres: names (Pedro, Pablo, Andrea, Laura…) o custom.",
+    )
+    parser.add_argument("--num-speakers", type=int, help="Número esperado de interlocutores (opcional).")
+    parser.add_argument(
+        "--speakers", default="",
+        help="Nombres de interlocutores separados por coma (ej. 'Laura,Daniel').",
+    )
+    parser.add_argument(
+        "--speaker-at", action="append", default=[], metavar="TIEMPO=NOMBRE",
+        help="Pista de quién habla en un minuto/segundo concreto (ej. '1:20=Laura'). Repetible.",
+    )
+    parser.add_argument(
+        "--no-auto-names", action="store_true",
+        help="Desactiva la detección automática de nombres en presentaciones ('Soy Laura').",
+    )
     args = parser.parse_args(arguments)
 
     source = args.source.resolve()
@@ -353,12 +566,28 @@ def transcribe_cli(arguments):
     if args.device == "mps" and not metal_available():
         parser.error("Metal no está disponible en este equipo.")
 
+    diarize_enabled = bool(
+        args.diarize or args.speakers or args.speaker_at or args.num_speakers is not None
+    )
+    try:
+        diarization_config = parse_diarization_config({
+            "enabled": diarize_enabled,
+            "style": "custom" if (args.speakers and args.speaker_style == "names") else args.speaker_style,
+            "num_speakers": args.num_speakers,
+            "custom_names": args.speakers,
+            "hints": args.speaker_at,
+            "auto_detect_names": not args.no_auto_names,
+        })
+    except ValueError as error:
+        parser.error(str(error))
+
     terminal = sys.stderr.isatty()
     last_percent = -1
 
     def progress(_, ratio):
         nonlocal last_percent
-        percent = max(0, min(99, int(ratio * 100)))
+        scale = 80 if diarization_config else 99
+        percent = max(0, min(scale, int(ratio * scale)))
         if not terminal:
             percent = percent // 10 * 10
         if percent <= last_percent:
@@ -366,27 +595,49 @@ def transcribe_cli(arguments):
         last_percent = percent
         print(f"Progreso: {percent:3d}%", file=sys.stderr, end="\r" if terminal else "\n", flush=True)
 
-
     try:
         directory = args.output_dir.resolve() if args.output_dir else source.parent
         directory.mkdir(parents=True, exist_ok=True)
         print(f"Transcribiendo {source.name} con {args.model} ({args.device})…", file=sys.stderr)
         model = load_model(args.model, args.device)
+        embedder = None
+        if diarization_config is not None:
+            print("Cargando modelo de identificación de voces…", file=sys.stderr)
+            embedder = SpeakerEmbedder()
         progress(0, 0)
-        subtitles, detected_language = read_segments(model, source, args.language, progress)
+        audio = decode_source_audio(source) if diarization_config else None
+        subtitles, detected_language = read_segments(
+            model, audio if audio is not None else source, args.language, progress,
+        )
+        speakers = []
+        if subtitles and diarization_config is not None:
+            print("\nIdentificando interlocutores…", file=sys.stderr)
+            subtitles, speakers = diarize_subtitles(
+                audio,
+                subtitles,
+                embedder,
+                style=diarization_config["style"],
+                num_speakers=diarization_config["num_speakers"],
+                custom_names=diarization_config["custom_names"],
+                hints=diarization_config["hints"],
+                auto_detect_names=diarization_config["auto_detect_names"],
+            )
         outputs = []
         if subtitles:
             for path in batch_destinations(directory, source, FORMATS[args.format]):
-                write_subtitles(path, source, args.model, detected_language, subtitles)
+                write_subtitles(path, source, args.model, detected_language, subtitles, speakers=speakers)
                 outputs.append(str(path))
     except (OSError, RuntimeError, ValueError) as error:
         print(f"No se pudo generar los subtítulos: {error}", file=sys.stderr)
         return 1
 
     print("Progreso: 100%", file=sys.stderr, flush=True)
-    print(json.dumps({
+    summary = {
         "source": str(source), "language": detected_language, "segments": len(subtitles), "outputs": outputs,
-    }))
+    }
+    if speakers:
+        summary["speakers"] = [item["name"] for item in speakers]
+    print(json.dumps(summary, ensure_ascii=False))
     return 0
 
 
@@ -398,8 +649,9 @@ def main():
     desktop = Desktop(webview)
     desktop._window = webview.create_window(
         "Whisper · Subtítulos", url=str(Path(__file__).with_name("index.html").resolve()),
-        js_api=desktop, width=880, height=870, resizable=False, zoomable=False,
-        background_color="#111318", confirm_close=True,
+        js_api=desktop, width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
+        resizable=False, zoomable=False,
+        background_color="#0f1117", confirm_close=True,
     )
 
     def bind_drop():
