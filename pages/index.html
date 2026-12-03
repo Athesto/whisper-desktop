@@ -3,100 +3,565 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Whisper Desktop transcribe videos en Windows con faster-whisper y exporta subtítulos SRT.">
-  <title>Whisper Desktop · Subtítulos para tus videos</title>
+  <meta name="description" content="Whisper Desktop transcribe audio y video localmente en Windows y macOS con faster-whisper, identifica quién habla y exporta subtítulos SRT y JSON.">
+  <meta name="theme-color" content="#0f1117">
+  <title>Whisper Desktop · Subtítulos locales para video y audio</title>
   <link rel="icon" href="assets/whisper.svg" type="image/svg+xml">
   <style>
-    :root{color-scheme:dark;--bg:#121218;--panel:#1b1a24;--line:#343144;--ink:#f7f4ff;--muted:#bebad0;--accent:#c9c1ff;--mono:Consolas,"Liberation Mono",monospace}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.65 system-ui,sans-serif}a{color:inherit}a:focus-visible{outline:2px solid var(--accent);outline-offset:5px}img{display:block;width:32px;height:32px}
-    .wrap{width:min(1120px,calc(100% - 48px));margin-inline:auto}.top{border-bottom:1px solid var(--line)}.top .wrap,.footer{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:19px}.brand,.nav{display:flex;align-items:center;gap:12px}.brand{text-decoration:none;font-weight:750}.nav{gap:24px;color:var(--muted)}.nav a{text-decoration:none}.nav a:hover,.text-link:hover{color:var(--accent)}
-    .hero{display:grid;grid-template-columns:1.04fr 1fr;align-items:center;gap:54px;padding-block:104px 88px}h1,h2,h3,p{margin:0}h1{font-size:clamp(2.75rem,6.1vw,5.65rem);line-height:.98;letter-spacing:-.075em;font-weight:750;max-width:9ch}h1 span{color:var(--accent)}h2{font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.05;letter-spacing:-.055em}h3{font-size:1.08rem;line-height:1.35}.intro{max-width:42ch;font-size:1.11rem;color:var(--muted);margin-top:24px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.button{display:inline-flex;align-items:center;min-height:48px;padding:8px 17px;border:1px solid var(--line);border-radius:9px;text-decoration:none;font-weight:700}.primary{background:var(--accent);color:#19152c;border-color:transparent}.button:hover{border-color:var(--accent);filter:brightness(1.09)}.note{font-size:.875rem;color:var(--muted);margin-top:14px}
-    figure{margin:0}.preview{overflow:hidden;border:1px solid #494160;border-radius:18px;background:#211c31;box-shadow:0 28px 82px #0a071640}.preview-head{display:flex;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid #494160;color:var(--accent);font-weight:650;font-size:.88rem}.preview-head span:last-child{font-family:var(--mono)}.wave{height:156px;padding:24px 20px;display:flex;align-items:center;justify-content:space-between;gap:3px;background:radial-gradient(ellipse at center,#42325c,#252037 74%)}.wave i{height:var(--h);width:4px;flex:1;max-width:6px;border-radius:4px;background:#bfb0f8;opacity:.8}.wave i:nth-child(n+38){opacity:.38}.preview pre{margin:0;padding:17px 20px 21px;background:#191622;color:var(--ink);font:clamp(.72rem,1.8vw,.9rem)/1.7 var(--mono);overflow:auto}.srt-time{color:#bfb0f8}
-    .section{border-top:1px solid var(--line);padding-block:64px}.section-heading{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:end;margin-bottom:28px}.section-heading p,.tile p,.download p{color:var(--muted)}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tile{padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.tile p{margin-top:9px}.tile a{color:var(--accent);text-underline-offset:4px}.tile code,.note code{font:1em var(--mono)}.download{display:grid;grid-template-columns:1fr auto;gap:30px;align-items:center}.download p{max-width:60ch;margin-top:15px}.terminal{margin:0;border:1px solid var(--line);border-radius:10px;padding:14px 18px;color:var(--accent);background:var(--panel);font:.9rem/1.7 var(--mono);overflow:auto}.footer{border-top:1px solid var(--line);color:var(--muted);flex-wrap:wrap}
-    .screenshot img{display:block;width:min(100%,900px);height:auto;margin-inline:auto;border:1px solid var(--line);border-radius:14px}.screenshot figcaption{margin-top:12px;color:var(--muted);font-size:.9rem;text-align:center}
-    @media(max-width:880px){.hero{gap:28px;padding-block:60px}.tiles{grid-template-columns:1fr 1fr}.download{grid-template-columns:1fr}}
-    @media(max-width:650px){.wrap{width:calc(100% - 32px)}.hero,.section-heading,.tiles{grid-template-columns:1fr}.hero{padding-block:46px;gap:30px}.section{padding-block:44px}.section-heading{gap:12px}.nav{gap:13px;font-size:.875rem}.top .wrap{gap:10px;flex-wrap:wrap}.wave{height:116px}}
-    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+    :root {
+      color-scheme: dark;
+      --bg: #0f1117;
+      --surface: #171a22;
+      --surface-alt: #13161e;
+      --surface-control: #10131a;
+      --surface-elevated: #202432;
+      --surface-hover: #272d3e;
+      --border: #282d3c;
+      --border-strong: #3a4156;
+      --text: #f2f4f9;
+      --text-secondary: #a8aec2;
+      --text-muted: #8a90a6;
+      --accent: #bdb7ff;
+      --accent-hover: #d0cbff;
+      --accent-ink: #141129;
+      --accent-soft: rgba(189, 183, 255, 0.13);
+      --speaker-a: #bdb7ff;
+      --speaker-b: #8ce0b0;
+      --radius-panel: 14px;
+      --radius-card: 12px;
+      --radius-control: 9px;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    * { box-sizing: border-box; }
+    ::selection { background: rgba(189, 183, 255, 0.28); color: #ffffff; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    body { margin: 0; background: var(--bg); color: var(--text); overflow-x: clip; }
+    h1, h2, h3, p, figure, pre { margin: 0; }
+    a { color: inherit; }
+    code { font-family: var(--mono); font-size: .9em; }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-control);
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 650;
+      text-decoration: none;
+      z-index: 20;
+    }
+    .skip-link:focus { left: 16px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+
+    /* Header */
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 17, 23, 0.84);
+      backdrop-filter: blur(14px);
+    }
+    .top .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      min-height: 64px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .brand img { width: 28px; height: 28px; display: block; }
+    .nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 22px; color: var(--text-secondary); font-size: .925rem; }
+    .nav a {
+      text-decoration: none;
+      padding: 6px 2px;
+      white-space: nowrap;
+      transition: color 140ms ease;
+    }
+
+    /* Hero */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      align-items: center;
+      gap: 48px;
+      padding-block: 76px 72px;
+    }
+    .hero-copy {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 280ms var(--ease-out), transform 280ms var(--ease-out);
+    }
+    @starting-style {
+      .hero-copy { opacity: 0; transform: translateY(10px); }
+    }
+    h1 {
+      font-size: clamp(2.45rem, 5vw, 4.1rem);
+      line-height: 1.04;
+      letter-spacing: -0.032em;
+      font-weight: 700;
+      text-wrap: balance;
+    }
+    h1 span { color: var(--accent); }
+    .intro {
+      max-width: 48ch;
+      font-size: 1.075rem;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      margin-top: 20px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 10px 18px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-control);
+      background: var(--surface-elevated);
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: .95rem;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 130ms var(--ease-out);
+    }
+    .button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .button:active { transform: scale(0.97); }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      margin-top: 16px;
+      font-size: .85rem;
+      color: var(--text-muted);
+    }
+    .hero-meta a, .note a, .text-link {
+      color: var(--accent);
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(189, 183, 255, 0.42);
+      transition: color 140ms ease, text-decoration-color 140ms ease;
+    }
+    .note {
+      margin-top: 10px;
+      max-width: 54ch;
+      font-size: .84rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .hero-copy, .preview, .terminal-card, .download > div { min-width: 0; }
+    /* Hero Preview Artifact */
+    .preview {
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-panel);
+      background: var(--surface);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: .84rem;
+      font-weight: 600;
+    }
+    .preview-head span:first-child { color: var(--text-secondary); }
+    .preview-head span:last-child {
+      font-family: var(--mono);
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .wave {
+      height: 124px;
+      padding: 20px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      background: var(--surface-control);
+      border-bottom: 1px solid var(--border);
+    }
+    .wave i {
+      height: var(--h);
+      min-width: 0;
+      flex: 1 1 0;
+      max-width: 5px;
+      border-radius: 999px;
+      background: var(--speaker-a);
+      opacity: .78;
+    }
+    .wave i:nth-child(n+24):nth-child(-n+42) { background: var(--speaker-b); opacity: .78; }
+    .wave i:nth-child(n+43) { opacity: .34; }
+    .preview pre {
+      padding: 16px 18px 18px;
+      background: var(--surface);
+      color: var(--text);
+      font: .84rem/1.68 var(--mono);
+      font-variant-numeric: tabular-nums;
+      overflow-x: auto;
+    }
+    .srt-time { color: var(--text-muted); }
+    .spk-a { color: var(--speaker-a); font-weight: 600; }
+    .spk-b { color: var(--speaker-b); font-weight: 600; }
+
+    /* Sections */
+    .section { border-top: 1px solid var(--border); padding-block: 68px; }
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 32px;
+    }
+    h2 {
+      font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      text-wrap: balance;
+    }
+    .section-head p { color: var(--text-secondary); max-width: 50ch; }
+
+    /* Screenshot Showcase */
+    .app-frame {
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-panel);
+      background: #0f1117;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .app-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .chrome-dots { display: inline-flex; gap: 7px; }
+    .chrome-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--border-strong);
+    }
+    .chrome-title { font-size: .78rem; font-weight: 600; color: var(--text-muted); }
+    .chrome-spacer { width: 44px; }
+    .app-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Architecture Grid */
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .tile {
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      transition: border-color 150ms ease, transform 160ms var(--ease-out);
+    }
+    .tile h3 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      line-height: 1.3;
+    }
+    .tile p {
+      margin-top: 8px;
+      font-size: .93rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+    .tile a {
+      color: var(--accent);
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(189, 183, 255, 0.42);
+    }
+
+    /* Terminal / Source section */
+    .download {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 36px;
+      align-items: center;
+    }
+    .download p { max-width: 52ch; color: var(--text-secondary); margin-top: 14px; }
+    .terminal-card {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-card);
+      background: var(--surface-control);
+      overflow: hidden;
+    }
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--surface-elevated);
+      color: var(--text);
+      font: inherit;
+      font-size: .76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 130ms var(--ease-out);
+    }
+    .copy-btn:active { transform: scale(0.96); }
+    .terminal {
+      padding: 16px 18px;
+      color: var(--accent);
+      font: .86rem/1.75 var(--mono);
+      overflow-x: auto;
+    }
+    .term-dim { color: var(--text-muted); }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      padding-block: 24px 32px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: .85rem;
+    }
+    .footer a {
+      color: var(--text-secondary);
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(168, 174, 194, 0.35);
+      transition: color 140ms ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .nav a:hover, .hero-meta a:hover, .note a:hover, .text-link:hover, .footer a:hover { color: var(--accent-hover); }
+      .button:hover { background: var(--surface-hover); border-color: #4f5874; }
+      .button.primary:hover { background: var(--accent-hover); border-color: transparent; }
+      .copy-btn:hover { background: var(--surface-hover); }
+      .tile:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+    }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-block: 52px; }
+      .section-head, .download { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    }
+    @media (max-width: 640px) {
+      .wrap { width: calc(100% - 32px); }
+      .top .wrap { flex-wrap: wrap; padding-block: 10px; gap: 6px 16px; }
+      .nav { gap: 4px 14px; font-size: .84rem; }
+      .section { padding-block: 48px; }
+      .tiles { grid-template-columns: minmax(0, 1fr); }
+      .actions { flex-direction: column; }
+      .button { width: 100%; }
+      .wave { height: 88px; padding: 14px 12px; gap: 2px; }
+      .preview pre, .terminal { font-size: .78rem; padding: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+      .hero-copy { transform: none !important; }
+    }
+    @media (prefers-contrast: more) {
+      :root { --border: #4a526c; --border-strong: #697496; --text-secondary: #d5daea; --text-muted: #b6bdd3; }
+    }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="./"><img src="assets/whisper.svg" alt="">Whisper Desktop</a>
-      <nav class="nav" aria-label="Navegación principal"><a href="#codigo">Cómo funciona</a><a href="https://github.com/Athesto/whisper-desktop">GitHub</a></nav>
+      <a class="brand" href="./"><img src="assets/whisper.svg" alt=""><span>Whisper Desktop</span></a>
+      <nav class="nav" aria-label="Navegación principal">
+        <a href="#captura">Interfaz</a>
+        <a href="#codigo">Cómo funciona</a>
+        <a href="#ejecutar">Terminal</a>
+        <a href="https://github.com/Athesto/whisper-desktop">GitHub</a>
+      </nav>
     </div>
   </header>
-  <main class="wrap">
+
+  <main class="wrap" id="contenido">
     <section class="hero" aria-labelledby="titulo">
-      <div>
-        <h1 id="titulo">Subtítulos para <span>tus videos.</span></h1>
-        <p class="intro">Abre un video en Windows, transcribe su audio con Whisper y guarda los subtítulos sincronizados como un archivo SRT.</p>
+      <div class="hero-copy">
+        <h1 id="titulo">Subtítulos locales con <span>quién habla.</span></h1>
+        <p class="intro">Transcribe video y audio directamente en tu equipo con faster-whisper, identifica voces con nombres propios o genéricos y exporta en SRT o JSON.</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/Athesto/whisper-desktop/releases/latest/download/Whisper-Desktop.exe">Descargar para Windows</a>
-          <a class="button" href="https://github.com/Athesto/whisper-desktop/releases">Ver versiones</a>
+          <a class="button primary" href="https://github.com/Athesto/whisper-desktop/releases/latest/download/Whisper-Desktop.exe">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></svg>
+            Descargar para Windows
+          </a>
+          <a class="button" href="https://github.com/Athesto/whisper-desktop/releases/latest/download/Whisper-Desktop-macOS-arm64.dmg">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></svg>
+            Descargar para macOS
+          </a>
         </div>
-        <p class="note">Windows · WebView2 · Internet para la primera descarga de cada modelo</p>
-        <p class="note"><strong>EXE sin firma digital.</strong> El Control inteligente de aplicaciones de Windows puede bloquearlo al abrirlo. En ese caso, puedes <a href="#ejecutar">ejecutar la app desde el código fuente</a>.</p>
+        <div class="hero-meta">
+          <span>Windows (WebView2)</span>
+          <span>·</span>
+          <span>macOS Apple Silicon (Metal opcional)</span>
+          <span>·</span>
+          <a href="https://github.com/Athesto/whisper-desktop/releases">Ver versiones</a>
+        </div>
+        <p class="note"><strong>Binarios sin firma digital.</strong> Windows o macOS pueden mostrar un aviso la primera vez; para actualizar basta con reemplazar el archivo sin perder los modelos descargados. También puedes <a href="#ejecutar">ejecutarlo desde el código fuente</a>.</p>
       </div>
-      <figure class="preview">
-        <figcaption class="preview-head"><span>Ejemplo de subtítulos</span><span>video.srt</span></figcaption>
-        <div class="wave" aria-hidden="true"><i style="--h:12%"></i><i style="--h:58%"></i><i style="--h:83%"></i><i style="--h:79%"></i><i style="--h:50%"></i><i style="--h:14%"></i><i style="--h:35%"></i><i style="--h:40%"></i><i style="--h:28%"></i><i style="--h:14%"></i><i style="--h:13%"></i><i style="--h:24%"></i><i style="--h:45%"></i><i style="--h:59%"></i><i style="--h:51%"></i><i style="--h:20%"></i><i style="--h:47%"></i><i style="--h:82%"></i><i style="--h:91%"></i><i style="--h:68%"></i><i style="--h:25%"></i><i style="--h:44%"></i><i style="--h:70%"></i><i style="--h:69%"></i><i style="--h:47%"></i><i style="--h:19%"></i><i style="--h:21%"></i><i style="--h:20%"></i><i style="--h:16%"></i><i style="--h:25%"></i><i style="--h:19%"></i><i style="--h:27%"></i><i style="--h:56%"></i><i style="--h:74%"></i><i style="--h:67%"></i><i style="--h:34%"></i><i style="--h:37%"></i><i style="--h:77%"></i><i style="--h:91%"></i><i style="--h:73%"></i><i style="--h:25%"></i><i style="--h:22%"></i><i style="--h:35%"></i><i style="--h:35%"></i><i style="--h:26%"></i><i style="--h:15%"></i><i style="--h:12%"></i><i style="--h:17%"></i><i style="--h:26%"></i><i style="--h:30%"></i><i style="--h:23%"></i><i style="--h:19%"></i><i style="--h:40%"></i><i style="--h:53%"></i></div>
+
+      <figure class="preview" aria-label="Ejemplo de subtítulos SRT con interlocutores">
+        <div class="preview-head"><span>Salida generada</span><span>entrevista.srt</span></div>
+        <div class="wave" aria-hidden="true"><i style="--h:14%"></i><i style="--h:56%"></i><i style="--h:82%"></i><i style="--h:76%"></i><i style="--h:48%"></i><i style="--h:18%"></i><i style="--h:36%"></i><i style="--h:42%"></i><i style="--h:28%"></i><i style="--h:16%"></i><i style="--h:14%"></i><i style="--h:28%"></i><i style="--h:48%"></i><i style="--h:62%"></i><i style="--h:52%"></i><i style="--h:22%"></i><i style="--h:48%"></i><i style="--h:84%"></i><i style="--h:92%"></i><i style="--h:66%"></i><i style="--h:24%"></i><i style="--h:16%"></i><i style="--h:12%"></i><i style="--h:44%"></i><i style="--h:70%"></i><i style="--h:68%"></i><i style="--h:47%"></i><i style="--h:21%"></i><i style="--h:34%"></i><i style="--h:60%"></i><i style="--h:78%"></i><i style="--h:66%"></i><i style="--h:34%"></i><i style="--h:40%"></i><i style="--h:76%"></i><i style="--h:88%"></i><i style="--h:70%"></i><i style="--h:30%"></i><i style="--h:22%"></i><i style="--h:36%"></i><i style="--h:34%"></i><i style="--h:24%"></i><i style="--h:14%"></i><i style="--h:12%"></i><i style="--h:17%"></i><i style="--h:26%"></i><i style="--h:28%"></i><i style="--h:20%"></i><i style="--h:18%"></i><i style="--h:36%"></i><i style="--h:48%"></i></div>
         <pre><code>1
-<span class="srt-time">00:00:00,000 --&gt; 00:00:02,400</span>
-Bienvenidos a la primera sesión.
+<span class="srt-time">00:00:12,400 --&gt; 00:00:16,100</span>
+<span class="spk-a">Laura:</span> Hola a todos, hoy revisamos el lanzamiento.
 
 2
-<span class="srt-time">00:00:02,400 --&gt; 00:00:05,800</span>
-Hoy vamos a trabajar con subtítulos.</code></pre>
+<span class="srt-time">00:00:16,450 --&gt; 00:00:20,200</span>
+<span class="spk-b">Daniel:</span> Perfecto, ya quedó listo el paquete DMG.</code></pre>
       </figure>
     </section>
 
-    <section class="section" aria-labelledby="captura-titulo">
-      <div class="section-heading">
+    <section class="section" id="captura" aria-labelledby="captura-titulo">
+      <div class="section-head">
         <h2 id="captura-titulo">La app en uso</h2>
+        <p>Arrastra uno o varios archivos, activa la identificación de voces en el panel lateral y renombra a cada interlocutor antes de exportar tu SRT.</p>
       </div>
-      <figure class="screenshot">
-        <img src="assets/transcripcion.png" width="1005" height="897" alt="Ventana de Whisper Desktop con un video seleccionado, el modelo Base y una barra de progreso durante la transcripción." loading="lazy">
-        <figcaption>Transcripción en curso en Windows.</figcaption>
-      </figure>
+      <div class="app-frame">
+        <div class="app-chrome" aria-hidden="true">
+          <div class="chrome-dots"><span></span><span></span><span></span></div>
+          <span class="chrome-title">Whisper · Subtítulos</span>
+          <span class="chrome-spacer"></span>
+        </div>
+        <img src="assets/transcripcion.png" width="1960" height="1200" alt="Ventana actual de Whisper Desktop con entrevista_producto_2026.mp4 transcrita en GPU Metal y el panel lateral de interlocutores mostrando a Laura, Daniel y Andrea listos para editar antes de exportar SRT." loading="lazy">
+      </div>
     </section>
 
     <section class="section" id="codigo" aria-labelledby="codigo-titulo">
-      <div class="section-heading">
-        <h2 id="codigo-titulo">Cómo funciona el código</h2>
-        <p>La interfaz elige el archivo y muestra el progreso. Python procesa el audio en tu equipo y genera el SRT.</p>
+      <div class="section-head">
+        <h2 id="codigo-titulo">Cómo funciona por dentro</h2>
+        <p>Sin nube y sin PyTorch: Python procesa el audio y las voces en tu equipo mientras pywebview presenta una interfaz nativa ligera.</p>
       </div>
       <div class="tiles">
         <article class="tile">
-          <h3>Interfaz y progreso</h3>
-          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/ui.js"><code>ui.js</code></a> llama a la API de Python a través de pywebview. Consulta el estado mientras la transcripción se ejecuta en segundo plano.</p>
+          <h3>Interfaz nativa y panel lateral</h3>
+          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/ui.js"><code>ui.js</code></a> e <a href="https://github.com/Athesto/whisper-desktop/blob/main/index.html"><code>index.html</code></a> se comunican con Python vía pywebview, con arrastre de archivos, lotes y aviso de actualizaciones.</p>
         </article>
         <article class="tile">
-          <h3>Decodificación y transcripción</h3>
-          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/app.py#L74"><code>Desktop._transcribe()</code></a> pasa el video a faster-whisper. PyAV decodifica el audio y Whisper devuelve segmentos con texto y marcas de tiempo.</p>
+          <h3>Transcripción local con Metal o CPU</h3>
+          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/app.py"><code>Desktop._transcribe()</code></a> decodifica el audio una sola vez con PyAV y lo transcribe con faster-whisper en CPU o GPU de Apple Silicon.</p>
         </article>
         <article class="tile">
-          <h3>Exportación SRT</h3>
-          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/app.py#L14"><code>write_srt()</code></a> numera los segmentos, convierte los tiempos al formato SRT y guarda el archivo en UTF-8.</p>
+          <h3>Identificación de voces en ONNX</h3>
+          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/diarization.py"><code>diarization.py</code></a> usa embeddings WeSpeaker en ONNX Runtime, estimación de tono de voz (YIN) y pistas por minuto como <code>01:20=Laura</code>.</p>
+        </article>
+        <article class="tile">
+          <h3>Exportación SRT, JSON y CLI</h3>
+          <p><a href="https://github.com/Athesto/whisper-desktop/blob/main/app.py"><code>format_srt()</code></a> y <code>transcribe_cli()</code> permiten guardar subtítulos etiquetados desde la app o automatizarlos por terminal.</p>
         </article>
       </div>
     </section>
 
-    <section class="section download" aria-labelledby="ejecutar">
+    <section class="section download" id="ejecutar" aria-labelledby="ejecutar-titulo">
       <div>
-        <h2 id="ejecutar">Ejecutar desde el código</h2>
-        <p>Clona el repositorio y abre Git Bash o BusyBox en Windows. El script <a class="text-link" href="https://github.com/Athesto/whisper-desktop/blob/main/run.sh"><code>run.sh</code></a> abre la app con uv, muestra la versión de pyproject.toml, compila el EXE y sube el tag a GitHub. Publicar requiere acceso de escritura a origin. En BusyBox, usa busybox sh.</p>
+        <h2 id="ejecutar-titulo">Ejecutar desde el código o la terminal</h2>
+        <p>Clona el repositorio y usa <a class="text-link" href="https://github.com/Athesto/whisper-desktop/blob/main/run.sh"><code>run.sh</code></a> en macOS / Git Bash (o <code>run.ps1</code> en PowerShell) con <code>uv</code> para abrir la app, transcribir por lotes desde consola o compilar tu propio paquete.</p>
       </div>
-      <pre class="terminal"><code>sh run.sh local
-sh run.sh version
-sh run.sh build
-sh run.sh publish</code></pre>
-    </section>
+      <div class="terminal-card">
+        <div class="terminal-bar">
+          <span>Shell</span>
+          <button type="button" class="copy-btn" id="copy-cmd" aria-label="Copiar comandos">Copiar</button>
+        </div>
+        <pre class="terminal" id="cli-snippet"><code><span class="term-dim"># Abrir la app desde el código</span>
+./run.sh local
 
-    <footer class="footer">
-      <span>Logotipo adaptado de <a href="https://github.com/google/material-design-icons">Material Icons · Subtitles</a> de Google. <a href="assets/LICENSE-Material-Icons">Licencia Apache 2.0</a>.</span>
-      <a class="text-link" href="https://github.com/Athesto/whisper-desktop">Repositorio de Athesto</a>
-    </footer>
+<span class="term-dim"># Transcribir identificando voces desde la terminal</span>
+./run.sh transcribe "entrevista.mp4" --language es \
+  --diarize --speaker-at "1:20=Laura" --speaker-at "3:45=Daniel"
+
+<span class="term-dim"># Verificar entorno o compilar paquete nativo</span>
+./run.sh doctor
+./run.sh build</code></pre>
+      </div>
+    </section>
   </main>
+
+  <footer class="wrap footer">
+    <span>Licencia <a href="https://github.com/Athesto/whisper-desktop/blob/main/LICENSE">MIT</a> · Logotipo adaptado de <a href="https://github.com/google/material-design-icons">Material Icons · Subtitles</a> (<a href="assets/LICENSE-Material-Icons">Apache 2.0</a>).</span>
+    <a class="text-link" href="https://github.com/Athesto/whisper-desktop">Repositorio en GitHub</a>
+  </footer>
+
+  <script>
+    const copyBtn = document.querySelector('#copy-cmd');
+    const snippet = document.querySelector('#cli-snippet');
+    if (copyBtn && snippet) {
+      copyBtn.addEventListener('click', async () => {
+        const text = snippet.textContent.replace(/^#.*\n/gm, '').trim();
+        try {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = 'Copiado';
+          setTimeout(() => { copyBtn.textContent = 'Copiar'; }, 1600);
+        } catch {
+          copyBtn.textContent = 'Sin permiso';
+          setTimeout(() => { copyBtn.textContent = 'Copiar'; }, 1600);
+        }
+      });
+    }
+  </script>
 </body>
 </html>
