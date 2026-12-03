@@ -55,6 +55,14 @@ class UpdateCheckTests(unittest.TestCase):
             raise OSError("offline")
         self.assertIsNone(app.check_latest_release("0.1.4", fetcher=failing))
 
+    def test_ui_language_switching(self):
+        desktop = app.Desktop(None)
+        self.assertEqual(desktop.status()["message"], app.ui_text("es", "idle"))
+        en_status = desktop.set_ui_language("en")
+        self.assertEqual(en_status["message"], "Select video or audio files.")
+        es_status = desktop.set_ui_language("es")
+        self.assertEqual(es_status["message"], "Selecciona archivos de video o audio.")
+
 
 if __name__ == "__main__":
     unittest.main()

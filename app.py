@@ -33,6 +33,78 @@ WINDOW_WIDTH = 680
 WINDOW_WIDTH_SIDEBAR = 980
 WINDOW_HEIGHT = 560
 
+UI_MESSAGES = {
+    "es": {
+        "idle": "Selecciona archivos de video o audio.",
+        "ready": "Listo para transcribir.",
+        "file_filter_media": "Video y audio (*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.wmv;*.mpeg;*.mpg;*.ts;*.mp3;*.m4a;*.wav;*.flac;*.aac;*.ogg;*.opus;*.wma)",
+        "file_filter_all": "Todos los archivos (*.*)",
+        "file_filter_srt": "Subtítulos SRT (*.srt)",
+        "invalid_model_lang": "Modelo o idioma inválido.",
+        "metal_unavailable": "Metal no está disponible en este equipo.",
+        "invalid_format": "Formato de salida inválido.",
+        "loading_whisper": "Cargando modelo de Whisper…",
+        "loading_embedder": "Cargando modelo de identificación de voces…",
+        "analyzing": "Analizando el audio…",
+        "transcribing": "Transcribiendo · {count} segmentos",
+        "diarizing": "Identificando interlocutores · {done}/{total}",
+        "done": "{count} segmentos{speaker_note} · Idioma: {language}",
+        "speaker_note_one": " · 1 interlocutor",
+        "speaker_note_many": " · {count} interlocutores",
+        "empty": "Whisper no detectó voz en el archivo.",
+        "transcribe_error": "No se pudo transcribir. {error}",
+        "metal_retry": " Desmarca el uso de Metal para reintentar con CPU.",
+        "batch_label": "{index} de {total} · {name}",
+        "batch_transcribing": "{label} · {count} segmentos",
+        "batch_diarizing": "{label} · interlocutores {done}/{total}",
+        "batch_no_voice": "Sin voz detectada",
+        "batch_saved_prefix": "Guardado: {saved}. ",
+        "batch_done": "Lote terminado · {exported} exportados · {skipped} sin voz · {failed} con error",
+        "batch_metal_retry": ". Puedes seleccionar los archivos fallidos y reintentar con CPU.",
+        "save_no_name": "Elige un nombre de archivo para guardar los subtítulos.",
+        "replace_title": "Reemplazar archivo",
+        "replace_body": "¿Quieres reemplazar {name}?",
+        "save_error": "No se pudo guardar el archivo. {error}",
+    },
+    "en": {
+        "idle": "Select video or audio files.",
+        "ready": "Ready to transcribe.",
+        "file_filter_media": "Video and audio (*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.wmv;*.mpeg;*.mpg;*.ts;*.mp3;*.m4a;*.wav;*.flac;*.aac;*.ogg;*.opus;*.wma)",
+        "file_filter_all": "All files (*.*)",
+        "file_filter_srt": "SRT Subtitles (*.srt)",
+        "invalid_model_lang": "Invalid model or language.",
+        "metal_unavailable": "Metal is not available on this device.",
+        "invalid_format": "Invalid output format.",
+        "loading_whisper": "Loading Whisper model…",
+        "loading_embedder": "Loading speaker identification model…",
+        "analyzing": "Analyzing audio…",
+        "transcribing": "Transcribing · {count} segments",
+        "diarizing": "Identifying speakers · {done}/{total}",
+        "done": "{count} segments{speaker_note} · Language: {language}",
+        "speaker_note_one": " · 1 speaker",
+        "speaker_note_many": " · {count} speakers",
+        "empty": "Whisper did not detect speech in this file.",
+        "transcribe_error": "Could not transcribe. {error}",
+        "metal_retry": " Uncheck Metal GPU to retry on CPU.",
+        "batch_label": "{index} of {total} · {name}",
+        "batch_transcribing": "{label} · {count} segments",
+        "batch_diarizing": "{label} · speakers {done}/{total}",
+        "batch_no_voice": "No speech detected",
+        "batch_saved_prefix": "Saved: {saved}. ",
+        "batch_done": "Batch complete · {exported} exported · {skipped} no speech · {failed} failed",
+        "batch_metal_retry": ". You can select the failed files and retry on CPU.",
+        "save_no_name": "Choose a file name to save the subtitles.",
+        "replace_title": "Replace file",
+        "replace_body": "Do you want to replace {name}?",
+        "save_error": "Could not save the file. {error}",
+    },
+}
+
+
+def ui_text(lang, key, **kwargs):
+    table = UI_MESSAGES.get(lang, UI_MESSAGES["es"])
+    return table[key].format(**kwargs)
+
 
 def parse_version(text):
     match = _SEMVER.match(str(text or "").strip())
@@ -303,6 +375,7 @@ class Desktop:
             self._version = tomllib.load(manifest)["project"]["version"]
         self._window = None
         self._sidebar_open = False
+        self._ui_lang = "es"
         self._update = None
         self._update_checked = False
         self._metal_available = metal_available()
@@ -315,19 +388,29 @@ class Desktop:
         self._model = None
         self._model_key = None
         self._embedder = None
-        self._state = {"phase": "idle", "message": "Selecciona archivos de video o audio.", "progress": 0}
+        self._state = {"phase": "idle", "message": ui_text("es", "idle"), "progress": 0}
+
+    def _t(self, key, **kwargs):
+        return ui_text(self._ui_lang, key, **kwargs)
+
+    def set_ui_language(self, lang):
+        normalized = "en" if str(lang).lower().startswith("en") else "es"
+        with self._lock:
+            self._ui_lang = normalized
+            if self._state["phase"] == "idle":
+                self._state["message"] = self._t("ready" if self._sources else "idle")
+        return self.status()
 
     def choose_files(self):
         with self._lock:
             if self._state["phase"] == "running":
                 return None
+            media_filter = self._t("file_filter_media")
+            all_filter = self._t("file_filter_all")
         selection = self._window.create_file_dialog(
             self._webview.FileDialog.OPEN,
             allow_multiple=True,
-            file_types=(
-                "Video y audio (*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.wmv;*.mpeg;*.mpg;*.ts;*.mp3;*.m4a;*.wav;*.flac;*.aac;*.ogg;*.opus;*.wma)",
-                "Todos los archivos (*.*)",
-            ),
+            file_types=(media_filter, all_filter),
         )
         return self._select_files(dialog_paths(selection))
 
@@ -342,7 +425,7 @@ class Desktop:
             self._results = []
             self._subtitles = []
             self._speakers = []
-            self._state = {"phase": "idle", "message": "Listo para transcribir.", "progress": 0}
+            self._state = {"phase": "idle", "message": self._t("ready"), "progress": 0}
             return [path.name for path in paths]
 
     def _on_file_drop(self, event):
@@ -431,12 +514,12 @@ class Desktop:
 
     def start(self, model, language, output_format="srt", use_metal=False, diarization=None):
         if model not in MODELS or language not in LANGUAGES:
-            raise ValueError("Modelo o idioma inválido.")
+            raise ValueError(self._t("invalid_model_lang"))
         if use_metal and not self._metal_available:
-            raise ValueError("Metal no está disponible en este equipo.")
+            raise ValueError(self._t("metal_unavailable"))
         device = "mps" if use_metal else "cpu"
         if output_format not in FORMATS:
-            raise ValueError("Formato de salida inválido.")
+            raise ValueError(self._t("invalid_format"))
         diarization_config = parse_diarization_config(diarization)
         with self._lock:
             sources = self._sources
@@ -460,7 +543,7 @@ class Desktop:
             self._speakers = []
             self._results = []
             self._device = device
-            self._state = {"phase": "running", "message": "Cargando modelo de Whisper…", "progress": None}
+            self._state = {"phase": "running", "message": self._t("loading_whisper"), "progress": None}
             Thread(
                 target=self._transcribe,
                 args=(sources, model, language, directory, FORMATS[output_format], device, diarization_config),
@@ -471,7 +554,7 @@ class Desktop:
     def _ensure_embedder(self):
         if self._embedder is None:
             with self._lock:
-                self._state["message"] = "Cargando modelo de identificación de voces…"
+                self._state["message"] = self._t("loading_embedder")
             self._embedder = SpeakerEmbedder()
         return self._embedder
 
@@ -493,20 +576,20 @@ class Desktop:
                 self._transcribe_batch(sources, model, language, directory, formats, diarization_config)
         except Exception as error:
             with self._lock:
-                message = f"No se pudo transcribir. {error}"
+                message = self._t("transcribe_error", error=error)
                 if device == "mps":
-                    message += " Desmarca el uso de Metal para reintentar con CPU."
+                    message += self._t("metal_retry")
                 self._state = {"phase": "error", "message": message, "progress": 0}
 
     def _transcribe_single(self, source, language, diarization_config):
         with self._lock:
-            self._state["message"] = "Analizando el audio…"
+            self._state["message"] = self._t("analyzing")
 
         transcribe_weight = 80 if diarization_config else 99
 
         def progress(count, ratio):
             with self._lock:
-                self._state["message"] = f"Transcribiendo · {count} segmentos"
+                self._state["message"] = self._t("transcribing", count=count)
                 self._state["progress"] = min(transcribe_weight, round(transcribe_weight * ratio))
 
         audio = decode_source_audio(source) if diarization_config else None
@@ -518,7 +601,7 @@ class Desktop:
         if subtitles and diarization_config is not None:
             def diar_progress(done, total):
                 with self._lock:
-                    self._state["message"] = f"Identificando interlocutores · {done}/{total}"
+                    self._state["message"] = self._t("diarizing", done=done, total=total)
                     self._state["progress"] = min(99, 80 + round(19 * done / max(1, total)))
 
             subtitles, speakers = diarize_subtitles(
@@ -537,10 +620,17 @@ class Desktop:
             self._subtitles = subtitles
             self._speakers = speakers
             if subtitles:
-                speaker_note = f" · {len(speakers)} interlocutores" if speakers else ""
-                message = f"{len(subtitles)} segmentos{speaker_note} · Idioma: {detected_language}"
+                if len(speakers) == 1:
+                    speaker_note = self._t("speaker_note_one")
+                elif speakers:
+                    speaker_note = self._t("speaker_note_many", count=len(speakers))
+                else:
+                    speaker_note = ""
+                message = self._t(
+                    "done", count=len(subtitles), speaker_note=speaker_note, language=detected_language,
+                )
             else:
-                message = "Whisper no detectó voz en el archivo."
+                message = self._t("empty")
             self._state = {
                 "phase": "done" if subtitles else "empty",
                 "message": message,
@@ -552,12 +642,12 @@ class Desktop:
         exported = 0
         failed = 0
         for index, source in enumerate(sources):
-            label = f"{index + 1} de {total} · {source.name}"
+            label = self._t("batch_label", index=index + 1, total=total, name=source.name)
             transcribe_share = 0.8 if diarization_config else 1.0
 
             def progress(count, ratio):
                 with self._lock:
-                    self._state["message"] = f"{label} · {count} segmentos"
+                    self._state["message"] = self._t("batch_transcribing", label=label, count=count)
                     self._state["progress"] = min(99, round(100 * (index + ratio * transcribe_share) / total))
 
             with self._lock:
@@ -574,7 +664,9 @@ class Desktop:
                 if subtitles and diarization_config is not None:
                     def diar_progress(done, seg_total):
                         with self._lock:
-                            self._state["message"] = f"{label} · interlocutores {done}/{seg_total}"
+                            self._state["message"] = self._t(
+                                "batch_diarizing", label=label, done=done, total=seg_total,
+                            )
                             ratio = 0.8 + 0.2 * (done / max(1, seg_total))
                             self._state["progress"] = min(99, round(100 * (index + ratio) / total))
 
@@ -594,18 +686,18 @@ class Desktop:
                         write_subtitles(path, source, model, detected_language, subtitles, speakers=speakers)
                         saved.append(path.name)
                     exported += 1
-                result = {"name": source.name, "message": ", ".join(saved) or "Sin voz detectada", "error": False}
+                result = {"name": source.name, "message": ", ".join(saved) or self._t("batch_no_voice"), "error": False}
             except Exception as error:
                 failed += 1
-                existing = f"Guardado: {', '.join(saved)}. " if saved else ""
+                existing = self._t("batch_saved_prefix", saved=", ".join(saved)) if saved else ""
                 result = {"name": source.name, "message": f"{existing}{error}", "error": True}
             with self._lock:
                 self._results.append(result)
 
         skipped = total - exported - failed
-        message = f"Lote terminado · {exported} exportados · {skipped} sin voz · {failed} con error"
+        message = self._t("batch_done", exported=exported, skipped=skipped, failed=failed)
         if failed and self._device == "mps":
-            message += ". Puedes seleccionar los archivos fallidos y reintentar con CPU."
+            message += self._t("batch_metal_retry")
         with self._lock:
             self._state = {
                 "phase": "batch_done",
@@ -621,22 +713,23 @@ class Desktop:
             subtitles = self._subtitles
             speakers = [dict(item) for item in self._speakers]
             source = self._sources[0]
+            srt_filter = self._t("file_filter_srt")
         selection = self._window.create_file_dialog(
             self._webview.FileDialog.SAVE,
             directory=str(source.parent),
             save_filename=source.with_suffix(".srt").name,
-            file_types=("Subtítulos SRT (*.srt)",),
+            file_types=(srt_filter,),
         )
         paths = dialog_paths(selection)
         if not paths:
             return None
         path = paths[0]
         if not path.name:
-            return {"error": "Elige un nombre de archivo para guardar los subtítulos."}
+            return {"error": self._t("save_no_name")}
         if path.suffix.lower() != ".srt":
             new_path = path.with_name(path.name + ".srt")
             if new_path.exists() and not self._window.create_confirmation_dialog(
-                "Reemplazar archivo", f"¿Quieres reemplazar {new_path.name}?",
+                self._t("replace_title"), self._t("replace_body", name=new_path.name),
             ):
                 return None
             path = new_path
@@ -644,7 +737,7 @@ class Desktop:
         try:
             write_text(path, format_srt(subtitles, speaker_names), replace=True)
         except OSError as error:
-            return {"error": f"No se pudo guardar el archivo. {error}"}
+            return {"error": self._t("save_error", error=error)}
         return {"name": path.name}
 
 

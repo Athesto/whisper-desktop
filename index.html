@@ -87,6 +87,27 @@
     }
     .subtitle { font-size: .875rem; color: var(--text-secondary); margin: 2px 0 0; }
     .header-meta { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    .lang-switch {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--surface-control);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .lang-switch button {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: .74rem;
+      font-weight: 650;
+    }
+    .lang-switch button[aria-pressed="true"] {
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
     .update-pill {
       padding: 4px 10px;
       border-radius: 999px;
@@ -546,18 +567,22 @@
       <div class="header-title">
         <div class="app-icon" aria-hidden="true"><img src="assets/whisper.svg" alt=""></div>
         <div class="header-copy">
-          <h1>Whisper · Subtítulos</h1>
-          <p class="subtitle">Transcribe audio y video localmente en SRT o JSON.</p>
+          <h1 data-i18n="app_title">Whisper · Subtítulos</h1>
+          <p class="subtitle" data-i18n="app_subtitle">Transcribe audio y video localmente en SRT o JSON.</p>
         </div>
       </div>
       <div class="header-meta">
         <button type="button" class="update-pill" id="update-btn" hidden></button>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Idioma de la interfaz">
+          <button type="button" data-ui-lang="es" aria-pressed="true">ES</button>
+          <button type="button" data-ui-lang="en" aria-pressed="false">EN</button>
+        </div>
         <span id="app-version" class="speaker-badge" hidden></span>
       </div>
     </header>
 
     <div class="workspace" id="workspace">
-      <section class="panel" aria-label="Transcripción">
+      <section class="panel" id="main-panel" aria-label="Transcripción">
         <div class="file" id="drop-zone" aria-describedby="drop-hint">
           <div class="file-lead">
             <div class="file-icon" aria-hidden="true">
@@ -568,57 +593,57 @@
               </svg>
             </div>
             <div class="file-copy">
-              <div class="file-label">Archivos</div>
-              <p id="filename">Ningún archivo seleccionado</p>
-              <p id="drop-hint">Arrastra y suelta videos o audios aquí.</p>
+              <div class="file-label" data-i18n="files_label">Archivos</div>
+              <p id="filename" data-i18n="no_files">Ningún archivo seleccionado</p>
+              <p id="drop-hint" data-i18n="drop_hint">Arrastra y suelta videos o audios aquí.</p>
             </div>
           </div>
-          <button id="choose" type="button" disabled>Elegir archivos</button>
+          <button id="choose" type="button" disabled data-i18n="choose_files">Elegir archivos</button>
         </div>
 
         <ul class="queue" id="queue" aria-label="Archivos del lote" hidden></ul>
 
         <div class="fields">
-          <label>Idioma del audio
+          <label><span data-i18n="audio_lang_label">Idioma del audio</span>
             <select id="language">
-              <option value="auto">Detectar automáticamente</option>
-              <option value="es">Español</option>
-              <option value="en">Inglés</option>
-              <option value="pt">Portugués</option>
-              <option value="fr">Francés</option>
+              <option value="auto" data-i18n="lang_auto">Detectar automáticamente</option>
+              <option value="es" data-i18n="lang_es">Español</option>
+              <option value="en" data-i18n="lang_en">Inglés</option>
+              <option value="pt" data-i18n="lang_pt">Portugués</option>
+              <option value="fr" data-i18n="lang_fr">Francés</option>
             </select>
           </label>
-          <label>Modelo de Whisper
+          <label><span data-i18n="model_label">Modelo de Whisper</span>
             <select id="model">
-              <option value="tiny">Tiny · rápido</option>
-              <option value="base" selected>Base · equilibrado</option>
-              <option value="small">Small · más preciso</option>
+              <option value="tiny" data-i18n="model_tiny">Tiny · rápido</option>
+              <option value="base" selected data-i18n="model_base">Base · equilibrado</option>
+              <option value="small" data-i18n="model_small">Small · más preciso</option>
             </select>
           </label>
-          <label id="format-field" hidden>Formato del lote
+          <label id="format-field" hidden><span data-i18n="batch_format_label">Formato del lote</span>
             <select id="format">
               <option value="srt">SRT</option>
               <option value="json">JSON</option>
-              <option value="both">SRT y JSON</option>
+              <option value="both" data-i18n="format_both">SRT y JSON</option>
             </select>
           </label>
           <div class="toggles">
             <label class="toggle-row" id="metal-field" hidden>
               <input type="checkbox" id="metal" aria-describedby="metal-note">
-              <span>Usar GPU del Mac (Metal)</span>
-              <small id="metal-note">Experimental</small>
+              <span data-i18n="metal_label">Usar GPU del Mac (Metal)</span>
+              <small id="metal-note" data-i18n="metal_note">Experimental</small>
             </label>
             <label class="toggle-row">
               <input type="checkbox" id="diarize">
-              <span>Identificar quién habla</span>
-              <small>Añade nombres en el SRT</small>
+              <span data-i18n="diarize_label">Identificar quién habla</span>
+              <small data-i18n="diarize_note">Añade nombres en el SRT</small>
             </label>
           </div>
         </div>
 
         <div class="actions">
-          <button class="primary" id="start" type="button" disabled>Transcribir</button>
-          <button id="save" type="button" disabled>Exportar SRT</button>
+          <button class="primary" id="start" type="button" disabled data-i18n="start_single">Transcribir</button>
+          <button id="save" type="button" disabled data-i18n="export_srt">Exportar SRT</button>
         </div>
 
         <div class="status">
@@ -637,53 +662,53 @@
       <aside class="sidebar" id="diarize-sidebar" aria-label="Interlocutores" hidden>
         <div class="sidebar-head">
           <div class="sidebar-title">
-            <strong>Interlocutores</strong>
+            <strong data-i18n="speakers_title">Interlocutores</strong>
             <span class="speaker-badge" id="custom-count-badge" hidden>Automático</span>
           </div>
           <div class="sidebar-tabs" id="sidebar-tabs" role="tablist" hidden>
-            <button type="button" id="tab-config" role="tab" aria-selected="true">Configurar</button>
+            <button type="button" id="tab-config" role="tab" aria-selected="true" data-i18n="tab_config">Configurar</button>
             <button type="button" id="tab-detected" role="tab" aria-selected="false" class="active">Detectados</button>
           </div>
         </div>
 
         <div class="sidebar-view" id="diarize-config-view">
-          <label>Etiquetas
+          <label><span data-i18n="labels_field">Etiquetas</span>
             <select id="speaker-style">
-              <option value="names" selected>Nombres genéricos (Pedro, Andrea…)</option>
-              <option value="custom">Nombres personalizados</option>
+              <option value="names" selected data-i18n="style_names">Nombres genéricos (Pedro, Andrea…)</option>
+              <option value="custom" data-i18n="style_custom">Nombres personalizados</option>
             </select>
           </label>
-          <label id="speaker-count-field">Número de interlocutores
+          <label id="speaker-count-field"><span data-i18n="speaker_count_label">Número de interlocutores</span>
             <select id="speaker-count">
-              <option value="auto">Detectar automáticamente</option>
-              <option value="2">2 personas</option>
-              <option value="3">3 personas</option>
-              <option value="4">4 personas</option>
-              <option value="5">5 personas</option>
-              <option value="6">6 personas</option>
-              <option value="7">7 personas</option>
-              <option value="8">8 personas</option>
+              <option value="auto" data-i18n="count_auto">Detectar automáticamente</option>
+              <option value="2" data-i18n="count_2">2 personas</option>
+              <option value="3" data-i18n="count_3">3 personas</option>
+              <option value="4" data-i18n="count_4">4 personas</option>
+              <option value="5" data-i18n="count_5">5 personas</option>
+              <option value="6" data-i18n="count_6">6 personas</option>
+              <option value="7" data-i18n="count_7">7 personas</option>
+              <option value="8" data-i18n="count_8">8 personas</option>
             </select>
           </label>
           <label class="toggle-row" id="auto-names-field">
             <input type="checkbox" id="auto-names">
-            <span>Detectar nombres en presentaciones</span>
+            <span data-i18n="auto_names_label">Detectar nombres en presentaciones</span>
           </label>
-          <p class="field-help" id="auto-names-help">En modo genérico se estima el tono de voz para elegir nombres masculinos o femeninos.</p>
+          <p class="field-help" id="auto-names-help" data-i18n="auto_names_help">En modo genérico se estima el tono de voz para elegir nombres masculinos o femeninos.</p>
 
           <div class="custom-section" id="custom-speakers-section" hidden>
             <div class="hints-header">
-              <p class="field-help">Escribe cada persona y, opcionalmente, un minuto en el que habla.</p>
+              <p class="field-help" data-i18n="custom_help">Escribe cada persona y, opcionalmente, un minuto en el que habla.</p>
               <button type="button" class="small" id="add-speaker">
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <path d="M8 3v10M3 8h10"/>
                 </svg>
-                Añadir
+                <span data-i18n="add_btn">Añadir</span>
               </button>
             </div>
             <div class="custom-cols" aria-hidden="true">
-              <span>Nombre</span>
-              <span>Minuto (opc.)</span>
+              <span data-i18n="col_name">Nombre</span>
+              <span data-i18n="col_time">Minuto (opc.)</span>
               <span></span>
             </div>
             <div class="scroll-list" id="custom-speakers-list"></div>
@@ -691,16 +716,16 @@
         </div>
 
         <div class="sidebar-view" id="speakers-editor" hidden>
-          <p class="field-help">Edita cualquier nombre antes de pulsar Exportar SRT.</p>
+          <p class="field-help" data-i18n="detected_help">Edita cualquier nombre antes de pulsar Exportar SRT.</p>
           <div class="scroll-list" id="speakers-list"></div>
         </div>
       </aside>
     </div>
 
     <footer>
-      <span>Procesamiento local · El primer uso descarga el modelo.</span>
+      <span data-i18n="footer_note">Procesamiento local · El primer uso descarga el modelo.</span>
       <div class="footer-meta">
-        <a href="https://athesto.github.io/whisper-desktop/" target="_blank" rel="noopener noreferrer">Proyecto</a>
+        <a href="https://athesto.github.io/whisper-desktop/" target="_blank" rel="noopener noreferrer" data-i18n="footer_project">Proyecto</a>
         <a href="https://github.com/Athesto/whisper-desktop" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </footer>
