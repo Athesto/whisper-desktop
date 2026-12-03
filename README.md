@@ -63,9 +63,9 @@ También puedes usar sh run.sh desde Git Bash.
 
 ## Registro de cambios
 
-Cada tag de versión genera las notas del Release a partir de sus commits y adjunta el historial completo como CHANGELOG.md. Para generar CHANGELOG.md en la raíz del proyecto, incluidos los cambios sin publicar:
+Cada tag de versión genera automáticamente las notas del Release a partir de los commits y adjunta el historial completo como `CHANGELOG.md` (no se rastrea en Git). Para previsualizar o generar `CHANGELOG.md` localmente, incluidos los cambios sin publicar:
 
     .\run.ps1 changelog
     sh run.sh changelog
 
-Los mensajes feat: y fix: se agrupan en Añadido y Corregido. Los commits internos con prefijos como ci: o chore: aparecen en los detalles del Release.
+Los mensajes `feat:` y `fix:` (así como las secciones `Added`, `Changed`, `Fixed`, etc. en el cuerpo del commit) se agrupan en **Añadido**, **Cambiado** y **Corregido**. Los commits internos con prefijos como `ci:` o `chore:` aparecen en los detalles del Release.
