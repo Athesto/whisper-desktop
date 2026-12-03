@@ -12,7 +12,14 @@ from diarization import cluster_embeddings, compute_fbank
 
 def check_bundle():
     root = Path(__file__).parent
-    for resource in ("index.html", "ui.js", "pyproject.toml", "assets/whisper.svg", "assets/whisper.ico"):
+    for resource in (
+        "index.html",
+        "ui.js",
+        "pyproject.toml",
+        "assets/whisper.svg",
+        "assets/whisper.ico",
+        "assets/whisper.icns",
+    ):
         if not (root / resource).is_file():
             raise FileNotFoundError(resource)
     if not (Path(webview.__file__).parent / "js" / "api.js").is_file():

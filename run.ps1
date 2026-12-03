@@ -39,7 +39,7 @@ function Build-Executable {
             '--icon', '../assets/whisper.ico',
             '--add-data', '../index.html:.', '--add-data', '../ui.js:.',
             '--add-data', '../assets:assets', '--add-data', '../pyproject.toml:.', '--collect-data', 'webview',
-            '--collect-all', 'faster_whisper', '--collect-all', 'ctranslate2', 'app.py'
+            '--collect-all', 'faster_whisper', '--collect-all', 'ctranslate2', '--collect-all', 'onnxruntime', 'app.py'
         )
         uv @buildArguments
         if ($LASTEXITCODE) { exit $LASTEXITCODE }

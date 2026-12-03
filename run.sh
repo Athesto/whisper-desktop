@@ -11,14 +11,14 @@ HELP=$(cat <<EOF
 Usage: ./${PROGRAM} [command]
 
 Commands:
-  local    Run the desktop app from source
-  transcribe  Generate subtitles from a file without opening the app
-  build    Build dist/Whisper-Desktop.exe on Windows
-  version  Print the version from pyproject.toml
-  publish  Push the v<version> tag from pyproject.toml to origin
-  doctor  Check Python, runtime dependencies, and WebView2
-  changelog  Generate CHANGELOG.md from Git commits
-  --help   Show this help
+  local [py|app]  Run from Python (default) or open dist/Whisper-Desktop.app on macOS
+  transcribe      Generate subtitles from a file without opening the app
+  build           Build dist/Whisper-Desktop.app + DMG (macOS) or .exe (Windows)
+  version         Print the version from pyproject.toml
+  publish         Push the v<version> tag from pyproject.toml to origin
+  doctor          Check Python, runtime dependencies, and WebView runtime
+  changelog       Generate CHANGELOG.md from Git commits
+  --help          Show this help
 EOF
 )
 cmd=${1:-$DEFAULT_ARG}
@@ -40,8 +40,29 @@ cmd_version() {
 }
 
 cmd_local() {
-    printf '%s\n' 'Abriendo Whisper Desktop...' >&2
-    uv run --locked --python 3.13 --no-dev app.py
+    mode=${1:-py}
+    case "$mode" in
+        py)
+            printf '%s\n' 'Abriendo Whisper Desktop desde Python...' >&2
+            uv run --locked --python 3.13 --no-dev app.py
+            ;;
+        app)
+            if [ "$(uname -s)" != "Darwin" ]; then
+                printf '%s\n' 'El modo app solo está disponible en macOS.' >&2
+                return 1
+            fi
+            if [ ! -d "dist/Whisper-Desktop.app" ]; then
+                printf '%s\n' 'No se encontró dist/Whisper-Desktop.app. Ejecuta ./run.sh build.' >&2
+                return 1
+            fi
+            printf '%s\n' 'Abriendo dist/Whisper-Desktop.app...' >&2
+            open dist/Whisper-Desktop.app
+            ;;
+        *)
+            printf 'Modo local desconocido: %s. Usa py o app.\n' "$mode" >&2
+            return 1
+            ;;
+    esac
 }
 
 cmd_transcribe() {
@@ -72,17 +93,53 @@ cmd_doctor() {
 
 
 cmd_build() {
-    case "${OS:-}" in
-        Windows_NT) ;;
-        *) printf '%s\n' 'Build the Windows executable on Windows.' >&2; return 1 ;;
-    esac
+    if [ "${OS:-}" = "Windows_NT" ]; then
+        PYINSTALLER_CONFIG_DIR="$PWD/build/pyinstaller-cache" UV_PROJECT_ENVIRONMENT=.venv-build MSYS2_ARG_CONV_EXCL="*" uv run --locked --python 3.13 --group build pyinstaller \
+            --noconfirm --onefile --windowed --noupx \
+            --name Whisper-Desktop --specpath build --icon '../assets/whisper.ico' \
+            --add-data '../index.html:.' --add-data '../ui.js:.' --add-data '../assets:assets' --add-data '../pyproject.toml:.' \
+            --collect-data webview --collect-all faster_whisper \
+            --collect-all ctranslate2 --collect-all onnxruntime app.py
+        return 0
+    fi
 
-    UV_PROJECT_ENVIRONMENT=.venv-build MSYS2_ARG_CONV_EXCL="*" uv run --locked --python 3.13 --group build pyinstaller \
-        --noconfirm --onefile --windowed --noupx \
-        --name Whisper-Desktop --specpath build --icon '../assets/whisper.ico' \
-        --add-data '../index.html:.' --add-data '../ui.js:.' --add-data '../assets:assets' --add-data '../pyproject.toml:.' \
-        --collect-data webview --collect-all faster_whisper \
-        --collect-all ctranslate2 app.py
+    if [ "$(uname -s)" = "Darwin" ]; then
+        arch=$(uname -m)
+        project_version=$(cmd_version)
+        PYINSTALLER_CONFIG_DIR="$PWD/build/pyinstaller-cache" UV_PROJECT_ENVIRONMENT=.venv-build uv run --locked --python 3.13 --group build pyinstaller \
+            --noconfirm --onedir --windowed --noupx \
+            --name Whisper-Desktop --specpath build --icon '../assets/whisper.icns' \
+            --osx-bundle-identifier 'io.github.athesto.whisper-desktop' \
+            --add-data '../index.html:.' --add-data '../ui.js:.' --add-data '../assets:assets' --add-data '../pyproject.toml:.' \
+            --collect-data webview --collect-all faster_whisper \
+            --collect-all ctranslate2 --collect-all onnxruntime app.py
+
+        plist="dist/Whisper-Desktop.app/Contents/Info.plist"
+        if [ -x /usr/libexec/PlistBuddy ] && [ -f "$plist" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $project_version" "$plist" 2>/dev/null \
+                || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $project_version" "$plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $project_version" "$plist" 2>/dev/null \
+                || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $project_version" "$plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Whisper Desktop" "$plist" 2>/dev/null \
+                || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Whisper Desktop" "$plist"
+        fi
+
+        if [ "${SKIP_DMG:-0}" != "1" ] && command -v hdiutil >/dev/null 2>&1; then
+            dmg_stage="build/dmg"
+            dmg_out="dist/Whisper-Desktop-macOS-${arch}.dmg"
+            rm -rf "$dmg_stage" "$dmg_out"
+            mkdir -p "$dmg_stage"
+            ditto dist/Whisper-Desktop.app "$dmg_stage/Whisper-Desktop.app"
+            ln -s /Applications "$dmg_stage/Applications"
+            hdiutil create -volname "Whisper Desktop" -srcfolder "$dmg_stage" -ov -format UDZO "$dmg_out"
+            rm -rf "$dmg_stage"
+            printf 'Paquete generado: %s\n' "$dmg_out" >&2
+        fi
+        return 0
+    fi
+
+    printf '%s\n' 'Build is supported on Windows and macOS.' >&2
+    return 1
 }
 
 cmd_publish() {

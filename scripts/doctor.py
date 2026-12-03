@@ -9,9 +9,17 @@ UV_OPTIONS = ["--locked", "--offline", "--no-python-downloads", "--python", "3.1
 
 
 
-def check_webview2():
+def check_webview():
+    if sys.platform == "darwin":
+        print("[OK] macOS WebKit disponible")
+        if shutil.which("hdiutil"):
+            print("[OK] hdiutil disponible para empaquetar DMG")
+        else:
+            print("[INFO] hdiutil no encontrado; build solo generará Whisper-Desktop.app")
+        return True
+
     if sys.platform != "win32":
-        print("[ERROR] El ejecutable de escritorio está preparado para Windows.")
+        print("[ERROR] El ejecutable de escritorio está preparado para Windows y macOS.")
         return False
 
     import winreg
@@ -74,7 +82,7 @@ def main():
     uv = shutil.which("uv")
     print(f"[OK] Python {sys.version.split()[0]} ({sys.executable})", flush=True)
     print("[OK] Git disponible para publish" if shutil.which("git") else "[INFO] Git solo es necesario para publish")
-    webview_ok = check_webview2()
+    webview_ok = check_webview()
     root = Path(__file__).resolve().parents[1]
     runtime_ok = check_runtime(uv, root)
     build_ok = check_build(uv, root)
