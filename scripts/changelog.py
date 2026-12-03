@@ -17,6 +17,23 @@ GROUPS = {
     "Seguridad": ("security",),
 }
 INTERNAL = {"build", "chore", "ci", "style", "test"}
+BODY_HEADINGS = {
+    "added": "Añadido",
+    "añadido": "Añadido",
+    "changed": "Cambiado",
+    "cambiado": "Cambiado",
+    "deprecated": "Obsoleto",
+    "obsoleto": "Obsoleto",
+    "removed": "Eliminado",
+    "eliminado": "Eliminado",
+    "fixed": "Corregido",
+    "corregido": "Corregido",
+    "security": "Seguridad",
+    "seguridad": "Seguridad",
+}
+HEADING_LINE = re.compile(r"^(?:#{1,6}\s+)?([A-Za-zÁÉÍÓÚáéíóúÑñ]+):?\s*$")
+BULLET_LINE = re.compile(r"^[-*]\s+(.+)$")
+CODE_SPAN = re.compile(r"(`[^`]+`)")
 
 
 def git(*arguments):
@@ -24,8 +41,45 @@ def git(*arguments):
 
 
 def commit_entries(revision):
-    history = git("log", "--no-merges", "--encoding=UTF-8", "--format=%H%x09%s", revision)
-    return [tuple(line.split("\t", 1)) for line in history.splitlines()]
+    history = git("log", "--no-merges", "--encoding=UTF-8", "--format=%H%x1f%s%x1f%b%x1e", revision)
+    entries = []
+    for record in history.split("\x1e"):
+        record = record.strip("\r\n")
+        if not record:
+            continue
+        parts = record.split("\x1f", 2)
+        if len(parts) == 2:
+            sha, subject, body = parts[0], parts[1], ""
+        else:
+            sha, subject, body = parts
+        entries.append((sha, subject, body))
+    return entries
+
+
+def body_sections(body):
+    items = []
+    current_group = None
+    for raw_line in body.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        heading_match = HEADING_LINE.fullmatch(stripped)
+        if heading_match:
+            mapped = BODY_HEADINGS.get(heading_match.group(1).lower())
+            if mapped:
+                current_group = mapped
+                continue
+        if current_group is None:
+            continue
+        bullet_match = BULLET_LINE.match(stripped)
+        if bullet_match:
+            items.append((current_group, bullet_match.group(1).strip()))
+        elif raw_line.startswith((" ", "\t")) and items and items[-1][0] == current_group:
+            prev_group, prev_text = items[-1]
+            items[-1] = (prev_group, f"{prev_text} {stripped}")
+        else:
+            current_group = None
+    return items
 
 
 def category(subject):
@@ -46,7 +100,10 @@ def category(subject):
 
 
 def markdown(text):
-    return re.sub(r"([\\\x60*_{}\[\]<>])", r"\\\1", text)
+    parts = CODE_SPAN.split(text)
+    for index in range(0, len(parts), 2):
+        parts[index] = re.sub(r"([\\\x60*_{}\[\]<>])", r"\\\1", parts[index])
+    return "".join(parts)
 
 
 def bullet(sha, subject):
@@ -55,7 +112,14 @@ def bullet(sha, subject):
 
 def changes(entries):
     grouped = {group: [] for group in GROUPS}
-    for sha, subject in entries:
+    for entry in entries:
+        sha, subject = entry[0], entry[1]
+        body = entry[2] if len(entry) > 2 else ""
+        structured = body_sections(body)
+        if structured:
+            for group, description in structured:
+                grouped[group].append(bullet(sha, description))
+            continue
         group, description = category(subject)
         if group:
             grouped[group].append(bullet(sha, description))
@@ -122,7 +186,7 @@ def main():
         _, url, entries, _ = versions[0]
         notes = f"## Qué hay de nuevo\n\n{changes(entries)}\n\n"
         if entries:
-            details = "\n".join(bullet(sha, subject) for sha, subject in entries)
+            details = "\n".join(bullet(entry[0], entry[1]) for entry in entries)
             notes += f"<details>\n<summary>Ver los commits de esta versión</summary>\n\n{details}\n\n</details>\n\n"
         notes += f"[Comparación completa]({url})\n"
         args.release_notes.write_text(notes, encoding="utf-8")
