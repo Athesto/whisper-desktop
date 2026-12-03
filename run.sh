@@ -118,8 +118,22 @@ if ! printf '%s\n' "$fn" | grep -Eq '^cmd_[a-z][[:alnum:]_]*$' ||
     exit 1
 fi
 
+now_ms() {
+    ms=$(date +%s%3N 2>/dev/null || true)
+    case "$ms" in
+        ''|*[!0-9]*)
+            if command -v perl >/dev/null 2>&1; then
+                perl -MTime::HiRes=time -e 'printf "%.0f\n", time()*1000'
+            else
+                printf '%s000\n' "$(date +%s)"
+            fi
+            ;;
+        *) printf '%s\n' "$ms" ;;
+    esac
+}
+
 shift
-started_at=$(date +%s%3N)
+started_at=$(now_ms)
 "$fn" "$@"
-elapsed_ms=$(($(date +%s%3N) - started_at))
+elapsed_ms=$(($(now_ms) - started_at))
 printf 'Task completed in %d.%03ds\n' "$((elapsed_ms / 1000))" "$((elapsed_ms % 1000))" >&2
