@@ -1,6 +1,8 @@
 [project]
 name = "whisper-desktop"
 version = "0.1.4"
+license = "MIT"
+license-files = ["LICENSE", "assets/LICENSE-Material-Icons"]
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "av<19", # faster-whisper 1.2.1 uses av.open(metadata_errors=...).
