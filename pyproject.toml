@@ -1,6 +1,6 @@
 [project]
 name = "whisper-desktop"
-version = "0.1.4"
+version = "0.2.0"
 license = "MIT"
 license-files = ["LICENSE", "assets/LICENSE-Material-Icons"]
 requires-python = ">=3.11,<3.14"
