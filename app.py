@@ -1,8 +1,13 @@
 import argparse
 import json
 import platform
+import re
+import ssl
 import sys
 import tomllib
+import urllib.error
+import urllib.request
+import webbrowser
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock, Thread
@@ -19,11 +24,87 @@ from diarization import (
 MODELS = ("tiny", "base", "small")
 LANGUAGES = ("auto", "es", "en", "pt", "fr")
 FORMATS = {"srt": ("srt",), "json": ("json",), "both": ("srt", "json")}
+RELEASE_API_URL = "https://api.github.com/repos/Athesto/whisper-desktop/releases/latest"
+RELEASE_PAGE_URL = "https://github.com/Athesto/whisper-desktop/releases/latest"
+_SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 
 # Dimensiones fijas de la ventana (puedes ajustarlas manualmente aquí)
 WINDOW_WIDTH = 680
 WINDOW_WIDTH_SIDEBAR = 980
 WINDOW_HEIGHT = 560
+
+
+def parse_version(text):
+    match = _SEMVER.match(str(text or "").strip())
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups())
+
+
+def select_release_asset(release, *, system=None, machine=None):
+    target_system = system or sys.platform
+    target_machine = (machine or platform.machine() or "").lower()
+    assets = release.get("assets") or ()
+
+    if target_system == "win32":
+        for asset in assets:
+            name = str(asset.get("name", "")).lower()
+            if name.endswith(".exe") and asset.get("browser_download_url"):
+                return asset["browser_download_url"]
+    elif target_system == "darwin":
+        dmgs = [
+            asset for asset in assets
+            if str(asset.get("name", "")).lower().endswith(".dmg") and asset.get("browser_download_url")
+        ]
+        for asset in dmgs:
+            if target_machine and target_machine in str(asset.get("name", "")).lower():
+                return asset["browser_download_url"]
+        if dmgs:
+            return dmgs[0]["browser_download_url"]
+
+    return release.get("html_url") or RELEASE_PAGE_URL
+
+
+def _ssl_context():
+    try:
+        import truststore
+
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except Exception:
+        return ssl.create_default_context()
+
+
+def check_latest_release(current_version, *, fetcher=None, timeout=5.0, system=None, machine=None):
+    current = parse_version(current_version)
+    if current is None:
+        return None
+    try:
+        if fetcher is not None:
+            release = fetcher(RELEASE_API_URL)
+        else:
+            request = urllib.request.Request(
+                RELEASE_API_URL,
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": f"whisper-desktop/{current_version}",
+                },
+            )
+            with urllib.request.urlopen(request, timeout=timeout, context=_ssl_context()) as response:
+                release = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+
+    if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+        return None
+    tag = str(release.get("tag_name", "")).strip()
+    latest = parse_version(tag)
+    if latest is None or latest <= current:
+        return None
+    return {
+        "version": tag.lstrip("v"),
+        "url": release.get("html_url") or RELEASE_PAGE_URL,
+        "download_url": select_release_asset(release, system=system, machine=machine),
+    }
 
 
 
@@ -222,6 +303,8 @@ class Desktop:
             self._version = tomllib.load(manifest)["project"]["version"]
         self._window = None
         self._sidebar_open = False
+        self._update = None
+        self._update_checked = False
         self._metal_available = metal_available()
         self._device = None
         self._lock = Lock()
@@ -291,6 +374,38 @@ class Desktop:
         except Exception:
             return False
 
+    def check_updates(self):
+        with self._lock:
+            if self._update_checked:
+                return dict(self._update) if self._update else None
+            self._update_checked = True
+
+        def worker():
+            update = check_latest_release(self._version)
+            if not update:
+                return
+            with self._lock:
+                self._update = update
+                window = self._window
+            if window is not None:
+                try:
+                    window.run_js("window.dispatchEvent(new Event('whisper-update-available'))")
+                except Exception:
+                    pass
+
+        Thread(target=worker, daemon=True).start()
+        return None
+
+    def open_update(self):
+        with self._lock:
+            update = dict(self._update) if self._update else None
+        if not update:
+            return False
+        target = update.get("download_url") or update.get("url")
+        if not target:
+            return False
+        return bool(webbrowser.open(target))
+
     def status(self):
         with self._lock:
             return {
@@ -298,6 +413,7 @@ class Desktop:
                 "metal_available": self._metal_available, "device": self._device,
                 "files": [path.name for path in self._sources],
                 "speakers": [dict(item) for item in self._speakers],
+                "update": dict(self._update) if self._update else None,
             }
 
     def update_speakers(self, mapping):
@@ -659,7 +775,10 @@ def main():
         zone.events.drop += DOMEventHandler(desktop._on_file_drop, prevent_default=True)
 
     desktop._window.events.loaded += bind_drop
-    webview.start(icon=str(Path(__file__).with_name("assets") / "whisper.ico"))
+    start_options = {}
+    if sys.platform != "darwin":
+        start_options["icon"] = str(Path(__file__).with_name("assets") / "whisper.ico")
+    webview.start(**start_options)
 
 
 if __name__ == "__main__":

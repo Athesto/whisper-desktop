@@ -9,6 +9,7 @@ const progressWrap = document.querySelector('#progress-wrap');
 const progress = document.querySelector('#progress');
 const progressPct = document.querySelector('#progress-pct');
 const appVersion = document.querySelector('#app-version');
+const updateBtn = document.querySelector('#update-btn');
 let api;
 const appMain = document.querySelector('#app-main');
 const workspace = document.querySelector('#workspace');
@@ -348,6 +349,13 @@ function render(state) {
     appVersion.textContent = "v" + state.version;
     appVersion.hidden = false;
   }
+  if (state.update && state.update.version) {
+    updateBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.75 7.5 8 10.75l3.25-3.25M3 13.5h10"/></svg><span>Actualizar v${state.update.version}</span>`;
+    updateBtn.title = `Nueva versión v${state.update.version} disponible. Descarga el archivo y reemplaza el actual; tus modelos descargados se conservan.`;
+    updateBtn.hidden = false;
+  } else {
+    updateBtn.hidden = true;
+  }
   showMessage(state.message, phase === 'error');
   const dotState = phase === 'running' ? 'running'
     : (phase === 'done' || phase === 'batch_done') ? 'done'
@@ -406,6 +414,13 @@ window.addEventListener('pywebviewready', () => {
     updateDiarizeControls();
   });
   refreshSelection();
+  if (typeof api.check_updates === 'function') api.check_updates().catch(() => {});
+  window.addEventListener('whisper-update-available', () => {
+    api.status().then(render).catch(() => {});
+  });
+  updateBtn.addEventListener('click', () => {
+    if (typeof api.open_update === 'function') api.open_update().catch(() => {});
+  });
   window.addEventListener('whisper-files-selected', refreshSelection);
   window.addEventListener('whisper-files-unavailable', () => {
     if (!choose.disabled) showMessage('No se pudo leer el archivo arrastrado. Usa Elegir archivos.', true);

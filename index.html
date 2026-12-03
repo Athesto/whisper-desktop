@@ -86,6 +86,23 @@
       color: var(--text);
     }
     .subtitle { font-size: .875rem; color: var(--text-secondary); margin: 2px 0 0; }
+    .header-meta { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    .update-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(140, 224, 176, 0.14);
+      border: 1px solid rgba(140, 224, 176, 0.32);
+      color: var(--success);
+      font-size: .76rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .update-pill:hover:enabled {
+        background: rgba(140, 224, 176, 0.22);
+        border-color: rgba(140, 224, 176, 0.5);
+      }
+    }
     p { margin: 0; color: var(--text-secondary); }
 
     .workspace {
@@ -533,7 +550,10 @@
           <p class="subtitle">Transcribe audio y video localmente en SRT o JSON.</p>
         </div>
       </div>
-      <span id="app-version" class="speaker-badge" hidden></span>
+      <div class="header-meta">
+        <button type="button" class="update-pill" id="update-btn" hidden></button>
+        <span id="app-version" class="speaker-badge" hidden></span>
+      </div>
     </header>
 
     <div class="workspace" id="workspace">
