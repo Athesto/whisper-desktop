@@ -80,6 +80,7 @@ Usage: .\run.ps1 [command]
 
 Commands:
   local [py|exe]  Run from Python (default) or open the built executable
+  website [port]  Serve pages/ locally at http://127.0.0.1:<port> (default 8000)
   transcribe     Generate subtitles from a file without opening the app
   build    Build dist/Whisper-Desktop.exe on Windows
   version  Print the version from pyproject.toml
@@ -114,6 +115,12 @@ try {
                 }
                 default { throw "Modo local desconocido: $mode. Usa py o exe." }
             }
+        }
+        'website' {
+            $port = if ($args.Count -gt 1) { $args[1] } else { '8000' }
+            [Console]::Error.WriteLine("Sirviendo pages/ en http://127.0.0.1:$port (Ctrl+C para detener)")
+            uv run --locked --no-sync --python 3.13 python -m http.server $port --bind 127.0.0.1 --directory pages
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
         }
         'changelog' {
             $changelogArgs = if ($args.Count -gt 1) {

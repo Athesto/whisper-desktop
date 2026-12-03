@@ -12,6 +12,7 @@ Usage: ./${PROGRAM} [command]
 
 Commands:
   local [py|app]  Run from Python (default) or open dist/Whisper-Desktop.app on macOS
+  website [port]  Serve pages/ locally at http://127.0.0.1:<port> (default 8000)
   transcribe      Generate subtitles from a file without opening the app
   build           Build dist/Whisper-Desktop.app + DMG (macOS) or .exe (Windows)
   version         Print the version from pyproject.toml
@@ -63,6 +64,12 @@ cmd_local() {
             return 1
             ;;
     esac
+}
+
+cmd_website() {
+    port=${1:-8000}
+    printf 'Sirviendo pages/ en http://127.0.0.1:%s (Ctrl+C para detener)\n' "$port" >&2
+    uv run --locked --no-sync --python 3.13 python -m http.server "$port" --bind 127.0.0.1 --directory pages
 }
 
 cmd_transcribe() {

@@ -51,11 +51,13 @@ Desde macOS (o Git Bash / BusyBox en Windows):
 
     ./run.sh local          # abre desde Python
     ./run.sh local app      # abre dist/Whisper-Desktop.app en macOS
+    ./run.sh website        # previsualiza pages/ en http://127.0.0.1:8000
     ./run.sh doctor
     ./run.sh build          # genera dist/Whisper-Desktop.app y .dmg en macOS, o .exe en Windows
     ./run.sh publish
 
 - local abre la app desde el código fuente con uv y Python 3.13 (o el paquete compilado con `local app` en macOS / `local exe` en Windows).
+- website sirve la carpeta `pages/` en local con `python -m http.server` (puerto opcional, por defecto `8000`).
 - doctor comprueba uv, Python 3.13, WebView2/WebKit y las dependencias de ejecución. También prueba la decodificación y el detector de voz sin conexión. No instala dependencias ni descarga modelos.
 - build genera `dist/Whisper-Desktop.app` y `dist/Whisper-Desktop-macOS-<arch>.dmg` en macOS, o `dist/Whisper-Desktop.exe` en Windows, con Python y todas las dependencias incluidas. En macOS, como la app no está firmada con cuenta Apple Developer, la primera vez puedes abrirla con clic derecho → **Abrir** (o desde Ajustes del Sistema → Privacidad y seguridad).
 - publish requiere un repositorio GitHub configurado como origin. Actualiza project.version en pyproject.toml, sincroniza uv.lock con uv lock y haz commit de los cambios. El comando sube el tag v<versión> del commit actual. GitHub Actions compila para Windows y macOS, prueba ambos paquetes y los adjunta al Release.
