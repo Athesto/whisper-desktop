@@ -14,8 +14,10 @@ En Windows la ventana usa Microsoft Edge WebView2 (si no está instalado, instal
 
 1. Pulsa **Elegir archivos** y selecciona un video o audio.
 2. Elige el modelo y el idioma del audio, o deja la detección automática.
-3. (Opcional) Marca **Identificar quién habla** para etiquetar cada línea del SRT con nombres genéricos (`Pedro, Pablo, Andrea, Laura…`, elegidos según el tono de voz estimado) o **Nombres personalizados** (donde escribes cada persona y, de forma opcional, el minuto en que habla como `01:20`; el número de interlocutores se toma de esa lista). También puedes renombrar los interlocutores detectados antes de exportar.
-4. Pulsa **Transcribir** y espera a que termine.
+3. (Opcional) Abre **Voces y vocabulario** para:
+   - Activar **Identificar voces** con nombres genéricos (`Pedro, Pablo, Andrea, Laura…`, elegidos según el tono de voz estimado) o **Nombres personalizados** (la primera persona arranca en `0:00`, puedes dejar abierto el número de voces si hay más personas y renombrar los interlocutores detectados antes de exportar).
+   - Añadir **Vocabulario y correcciones**: términos clave (uno por línea o separados por coma), reglas `dice = texto final` (o `->` / `Tab`) o cargar un `.txt`/`.tsv` (compatible con el formato de tablas de AWS Transcribe). Las correcciones también se aplican al instante sobre el resultado antes de exportar.
+4. Pulsa **Transcribir** y espera a que termine. Mientras corre, el botón cambia a **Cancelar** (con diálogo de confirmación) si necesitas detener el proceso.
 5. Pulsa **Exportar SRT** y elige dónde guardar los subtítulos.
 
 Para transcribir en lote, selecciona varios archivos, elige **SRT**, **JSON** o **SRT y JSON**, y pulsa **Transcribir lote…**. Elige la carpeta de destino. Los archivos se guardan conforme termina cada transcripción. La cola muestra los resultados y continúa si un archivo falla.
@@ -29,9 +31,14 @@ Desde la raíz del proyecto:
 
 Para identificar quién habla en el SRT y JSON:
 
-    sh run.sh transcribe "entrevista.mp4" --language es --diarize --speaker-at "1:20=Laura" --speaker-at "3:45=Daniel"
+    sh run.sh transcribe "entrevista.mp4" --language es --diarize --speaker-at "0:00=Laura" --speaker-at "3:45=Daniel"
     sh run.sh transcribe "reunion.mp4" --diarize --num-speakers 3
     sh run.sh transcribe "podcast.mp3" --diarize --speakers "Laura,Daniel,Carlos"
+
+Para guiar términos propios o aplicar correcciones automáticas:
+
+    sh run.sh transcribe "demo.mp4" --language es --vocab "release process,GitHub Actions" --replace "rilis=release process"
+    sh run.sh transcribe "demo.mp4" --language es --vocab-file "glosario.txt"
 
 Por defecto genera un SRT junto al archivo original. Usa `--output-dir` para elegir otra carpeta. El comando escribe un objeto JSON en stdout con el idioma, la cantidad de segmentos y las rutas generadas. Los mensajes de estado y los errores salen por stderr. Si no detecta voz, devuelve una lista de salidas vacía.
 
