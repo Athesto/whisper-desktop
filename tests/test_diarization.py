@@ -155,7 +155,28 @@ class DiarizationUnitTests(unittest.TestCase):
         self.assertEqual([s["source"] for s in spk_hints], ["preset", "hint", "hint"])
         self.assertEqual(len(segs_hints), 5)
 
-        # Custom names style with fewer names than speakers falls back to Hablante N
+        # 0:00 hint still binds to the first spoken segment even after leading silence.
+        delayed_audio = make_tone_audio([
+            (6.0, 8.0, 215.0),
+            (8.5, 10.5, 115.0),
+        ], total_seconds=11.0)
+        delayed_subs = [
+            (6.0, 8.0, "Empieza después de silencio."),
+            (8.5, 10.5, "Responde el segundo."),
+        ]
+        _, spk_delayed = diarize_subtitles(
+            delayed_audio,
+            delayed_subs,
+            embedder,
+            style="custom",
+            custom_names=("Laura", "Daniel"),
+            hints=[{"time": "0:00", "name": "Laura"}],
+            auto_detect_names=False,
+        )
+        self.assertEqual([s["name"] for s in spk_delayed], ["Laura", "Daniel"])
+        self.assertEqual(spk_delayed[0]["source"], "hint")
+
+        # Custom names style with fewer names than speakers uses gender-matched generic names for extras.
         _, spk_custom = diarize_subtitles(
             audio,
             subtitles,
@@ -164,7 +185,20 @@ class DiarizationUnitTests(unittest.TestCase):
             custom_names="Ana, Luis",
             auto_detect_names=False,
         )
-        self.assertEqual([s["name"] for s in spk_custom], ["Ana", "Luis", "Hablante 3"])
+        self.assertEqual([s["name"] for s in spk_custom], ["Ana", "Luis", "Andrea"])
+
+        # Only 1 known speaker (Laura at 0:00) still auto-detects remaining speakers and names them by pitch.
+        _, spk_single_known = diarize_subtitles(
+            audio,
+            subtitles,
+            embedder,
+            style="custom",
+            num_speakers=None,
+            custom_names=("Laura",),
+            hints=[{"time": "0:00", "name": "Laura"}],
+            auto_detect_names=False,
+        )
+        self.assertEqual([s["name"] for s in spk_single_known], ["Laura", "Pedro", "Andrea"])
 
     def test_app_srt_json_and_config_integration(self):
         subtitles = [
@@ -212,6 +246,24 @@ class DiarizationUnitTests(unittest.TestCase):
         self.assertEqual(cfg_custom["num_speakers"], 2)
         self.assertEqual(len(cfg_custom["hints"]), 2)
         self.assertFalse(cfg_custom["auto_detect_names"])
+
+        # Only 1 known custom speaker keeps num_speakers=None so additional voices are detected automatically.
+        cfg_one = app.parse_diarization_config({
+            "enabled": True,
+            "style": "custom",
+            "speakers": [{"name": "Laura", "time": "0:00"}],
+        })
+        self.assertEqual(cfg_one["custom_names"], ("Laura",))
+        self.assertIsNone(cfg_one["num_speakers"])
+
+        # 2+ known speakers with allow_more=True also keeps num_speakers=None.
+        cfg_more = app.parse_diarization_config({
+            "enabled": True,
+            "style": "custom",
+            "allow_more": True,
+            "speakers": [{"name": "Laura", "time": "0:00"}, {"name": "Daniel", "time": "01:20"}],
+        })
+        self.assertIsNone(cfg_more["num_speakers"])
 
         # Generic style preserves explicit or auto speaker count.
         cfg_generic = app.parse_diarization_config({

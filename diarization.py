@@ -91,7 +91,7 @@ class SpeakerHint:
 
 
 def preset_name(style, index, used_lower, gender=None):
-    if style == "names":
+    if style in ("names", "custom"):
         if gender == "female":
             pools = (FEMALE_NAMES, GENERIC_NAMES)
         elif gender == "male":
@@ -576,7 +576,11 @@ def _hint_segment_indices(subtitles, hint):
         abs(subtitles[best_index][0] - midpoint),
         abs(subtitles[best_index][1] - midpoint),
     )
-    return [best_index] if nearest_distance <= 3.0 else []
+    if nearest_distance <= 3.0:
+        return [best_index]
+    if hint.start == 0.0 and hint.end is None and subtitles:
+        return [0]
+    return []
 
 
 def _extract_hint_embedding(audio, embedder, hint, sample_rate=SAMPLE_RATE):
@@ -632,6 +636,7 @@ def diarize_subtitles(
     auto_detect_names=True,
     threshold=DEFAULT_SIMILARITY_THRESHOLD,
     on_progress=None,
+    is_cancelled=None,
 ):
     """Assign speaker IDs and names to Whisper subtitle segments."""
     if style not in SPEAKER_STYLES:
@@ -648,6 +653,8 @@ def diarize_subtitles(
     valid_embeddings = []
     total = len(subtitles)
     for index, (start, end, _) in enumerate(subtitles):
+        if is_cancelled is not None and is_cancelled():
+            return [], []
         start_sample = max(0, int(start * SAMPLE_RATE))
         end_sample = min(len(audio), int(end * SAMPLE_RATE))
         if (end_sample - start_sample) / SAMPLE_RATE >= MIN_EMBEDDING_DURATION:
@@ -680,9 +687,16 @@ def diarize_subtitles(
         ]
         hint_groups.setdefault(key, set()).update(matched_valid)
 
-        vector = _extract_hint_embedding(audio, embedder, hint)
-        if vector is not None:
-            hint_vectors.setdefault(key, []).append(vector)
+        skip_leading_silence = (
+            hint.start == 0.0
+            and hint.end is None
+            and bool(matched_valid)
+            and subtitles[0][0] > HINT_PAD_AFTER
+        )
+        if not skip_leading_silence:
+            vector = _extract_hint_embedding(audio, embedder, hint)
+            if vector is not None:
+                hint_vectors.setdefault(key, []).append(vector)
 
     must_link_groups = [sorted(indices) for indices in hint_groups.values() if len(indices) >= 2]
     cannot_link_pairs = []
