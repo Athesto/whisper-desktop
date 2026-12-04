@@ -24,12 +24,20 @@ const formatField = document.querySelector('#format-field');
 const metalField = document.querySelector('#metal-field');
 const metal = document.querySelector('#metal');
 const device = document.querySelector('#device');
-const diarize = document.querySelector('#diarize');
+const inspectorBtn = document.querySelector('#inspector-btn');
+const badgeVoicesOn = document.querySelector('#badge-voices-on');
+const badgeVocabCount = document.querySelector('#badge-vocab-count');
+const closeSidebarBtn = document.querySelector('#close-sidebar');
 const diarizeSidebar = document.querySelector('#diarize-sidebar');
-const sidebarTabs = document.querySelector('#sidebar-tabs');
+const dotVoices = document.querySelector('#dot-voices');
+const dotVocab = document.querySelector('#dot-vocab');
 const tabConfig = document.querySelector('#tab-config');
 const tabDetected = document.querySelector('#tab-detected');
+const tabVocab = document.querySelector('#tab-vocab');
+const diarize = document.querySelector('#diarize');
 const diarizeConfigView = document.querySelector('#diarize-config-view');
+const diarizeOptions = document.querySelector('#diarize-options');
+const diarizeOffHelp = document.querySelector('#diarize-off-help');
 const speakerStyle = document.querySelector('#speaker-style');
 const speakerCountField = document.querySelector('#speaker-count-field');
 const speakerCount = document.querySelector('#speaker-count');
@@ -40,8 +48,15 @@ const customSpeakersSection = document.querySelector('#custom-speakers-section')
 const customCountBadge = document.querySelector('#custom-count-badge');
 const addSpeaker = document.querySelector('#add-speaker');
 const customSpeakersList = document.querySelector('#custom-speakers-list');
+const allowMoreField = document.querySelector('#allow-more-field');
+const allowMoreSpeakers = document.querySelector('#allow-more-speakers');
 const speakersEditor = document.querySelector('#speakers-editor');
 const speakersList = document.querySelector('#speakers-list');
+const vocabView = document.querySelector('#vocab-view');
+const vocabText = document.querySelector('#vocab-text');
+const loadVocabFileBtn = document.querySelector('#load-vocab-file');
+const clearVocabBtn = document.querySelector('#clear-vocab');
+const vocabFileName = document.querySelector('#vocab-file-name');
 
 const UI_STRINGS = {
   es: {
@@ -71,15 +86,33 @@ const UI_STRINGS = {
     format_both: 'SRT y JSON',
     metal_label: 'Usar GPU del Mac (Metal)',
     metal_note: 'Experimental',
-    diarize_label: 'Identificar quién habla',
-    diarize_note: 'Añade nombres en el SRT',
+    diarize_label: 'Identificar voces',
+    diarize_off_help: 'Activa esta opción para etiquetar cada línea del SRT con quién está hablando.',
+    inspector_btn: 'Voces y vocabulario',
+    close_sidebar_aria: 'Cerrar panel',
+    vocab_pill: (n) => `${n} térm.`,
     start_single: 'Transcribir',
     start_batch: 'Transcribir lote…',
+    cancel_btn: 'Cancelar',
+    canceling_btn: 'Cancelando…',
     export_srt: 'Exportar SRT',
     connecting: 'Conectando con la aplicación…',
     speakers_title: 'Interlocutores',
-    tab_config: 'Configurar',
+    vocab_title: 'Vocabulario',
+    tab_speakers: 'Voces',
+    tab_vocab: 'Vocabulario',
     tab_detected: (n) => `Detectados (${n})`,
+    allow_more_label: 'Puede haber más personas (detectar auto)',
+    badge_one_auto: '1 conocida · + auto',
+    badge_many_auto: (n) => `${n} conocidas · + auto`,
+    load_vocab_btn: 'Cargar .txt',
+    clear_vocab_btn: 'Limpiar',
+    close_vocab_aria: 'Cerrar vocabulario',
+    vocab_area_aria: 'Vocabulario y correcciones',
+    vocab_placeholder: '# Palabras clave (Enter o coma)\nGitHub Actions, PyAV\n\n# Correcciones (=, -> o Tab)\nrilis = release process\nyitjab -> GitHub',
+    vocab_format_help: 'Enter o coma para términos. Usa =, -> o Tab (.txt/.tsv de AWS Transcribe) para corregir texto. Se guarda automáticamente.',
+    vocab_badge_one: '1 entrada',
+    vocab_badge_many: (n) => `${n} entradas`,
     labels_field: 'Etiquetas',
     style_names: 'Nombres genéricos (Pedro, Andrea…)',
     style_custom: 'Nombres personalizados',
@@ -104,7 +137,7 @@ const UI_STRINGS = {
     badge_auto: 'Automático',
     badge_one: '1 persona',
     badge_many: (n) => `${n} personas`,
-    row_placeholders: [['Ej. Laura', '01:20'], ['Ej. Daniel', '03:45'], ['Ej. Carlos', '05:10']],
+    row_placeholders: [['Ej. Laura', '0:00'], ['Ej. Daniel', '01:20'], ['Ej. Carlos', '03:45']],
     row_fallback: ['Nombre', 'Opcional'],
     name_aria: 'Nombre del interlocutor',
     time_aria: 'Minuto o rango de tiempo (opcional)',
@@ -155,14 +188,32 @@ const UI_STRINGS = {
     metal_label: 'Use Mac GPU (Metal)',
     metal_note: 'Experimental',
     diarize_label: 'Identify speakers',
-    diarize_note: 'Adds speaker names to SRT',
+    diarize_off_help: 'Enable this to label each SRT line with who is speaking.',
+    inspector_btn: 'Voices & vocabulary',
+    close_sidebar_aria: 'Close panel',
+    vocab_pill: (n) => `${n} terms`,
     start_single: 'Transcribe',
     start_batch: 'Transcribe batch…',
+    cancel_btn: 'Cancel',
+    canceling_btn: 'Canceling…',
     export_srt: 'Export SRT',
     connecting: 'Connecting to the app…',
     speakers_title: 'Speakers',
-    tab_config: 'Setup',
+    vocab_title: 'Vocabulary',
+    tab_speakers: 'Voices',
+    tab_vocab: 'Vocab',
     tab_detected: (n) => `Detected (${n})`,
+    allow_more_label: 'More people may speak (auto-detect)',
+    badge_one_auto: '1 known · + auto',
+    badge_many_auto: (n) => `${n} known · + auto`,
+    load_vocab_btn: 'Load .txt',
+    clear_vocab_btn: 'Clear',
+    close_vocab_aria: 'Close vocabulary',
+    vocab_area_aria: 'Vocabulary and corrections',
+    vocab_placeholder: '# Keywords (one per line or commas)\nGitHub Actions, PyAV\n\n# Corrections (=, -> or Tab)\nrilis = release process\ngithab -> GitHub',
+    vocab_format_help: 'Newline or comma for terms. Use =, -> or Tab (AWS Transcribe .txt/.tsv) for replacements. Auto-saved.',
+    vocab_badge_one: '1 entry',
+    vocab_badge_many: (n) => `${n} entries`,
     labels_field: 'Labels',
     style_names: 'Generic names (Pedro, Andrea…)',
     style_custom: 'Custom names',
@@ -187,7 +238,7 @@ const UI_STRINGS = {
     badge_auto: 'Auto',
     badge_one: '1 speaker',
     badge_many: (n) => `${n} speakers`,
-    row_placeholders: [['e.g. Laura', '01:20'], ['e.g. Daniel', '03:45'], ['e.g. Alex', '05:10']],
+    row_placeholders: [['e.g. Laura', '0:00'], ['e.g. Daniel', '01:20'], ['e.g. Alex', '03:45']],
     row_fallback: ['Name', 'Optional'],
     name_aria: 'Speaker name',
     time_aria: 'Timestamp or range (optional)',
@@ -221,10 +272,15 @@ let lastDevice = null;
 let lastUpdate = null;
 let detectedSpeakersCount = 0;
 let sidebarMode = 'config';
+let sidebarOpen = false;
 let lastSidebarOpen = false;
 let phase = 'idle';
 let busy = false;
+let canceling = false;
 let speakerSyncTimer = null;
+let vocabSyncTimer = null;
+
+const VOCAB_STORAGE_KEY = 'whisper-vocab-text-v2';
 
 function tr(key) {
   return UI_STRINGS[uiLang][key];
@@ -257,8 +313,25 @@ function updateCustomCountBadge() {
       .filter(Boolean),
   );
   const count = uniqueNames.size;
+  allowMoreField.hidden = count < 2;
   if (count === 0) customCountBadge.textContent = tr('badge_auto');
-  else customCountBadge.textContent = count === 1 ? tr('badge_one') : tr('badge_many')(count);
+  else if (count === 1) customCountBadge.textContent = tr('badge_one_auto');
+  else customCountBadge.textContent = allowMoreSpeakers.checked ? tr('badge_many_auto')(count) : tr('badge_many')(count);
+}
+
+function countVocabEntries(text) {
+  let count = 0;
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (/^phrase\t/i.test(line)) continue;
+    if (line.includes('\t') || line.includes('->') || line.includes('=>') || line.includes('=')) {
+      count += 1;
+    } else {
+      count += line.split(/[,;]+/).map((part) => part.trim()).filter(Boolean).length;
+    }
+  }
+  return count;
 }
 
 function updateRowLabels() {
@@ -276,6 +349,49 @@ function updateRowLabels() {
     remove.title = tr('remove_aria');
     remove.ariaLabel = tr('remove_aria');
   });
+
+  vocabText.placeholder = tr('vocab_placeholder');
+  vocabText.setAttribute('aria-label', tr('vocab_area_aria'));
+  closeSidebarBtn.title = tr('close_sidebar_aria');
+  closeSidebarBtn.setAttribute('aria-label', tr('close_sidebar_aria'));
+}
+
+function saveVocabStorage() {
+  try {
+    localStorage.setItem(VOCAB_STORAGE_KEY, vocabText.value);
+  } catch {}
+}
+
+function loadVocabStorage() {
+  try {
+    const saved = localStorage.getItem(VOCAB_STORAGE_KEY);
+    if (saved !== null) return saved;
+  } catch {}
+  return '';
+}
+
+function collectVocabularyOptions() {
+  const text = vocabText.value.trim();
+  if (!text) return {enabled: false};
+  return {enabled: true, text};
+}
+
+function scheduleVocabSync() {
+  saveVocabStorage();
+  updateDiarizeControls();
+  if (vocabSyncTimer) clearTimeout(vocabSyncTimer);
+  vocabSyncTimer = setTimeout(async () => {
+    vocabSyncTimer = null;
+    if (!api || phase !== 'done' || typeof api.update_vocabulary !== 'function') return;
+    try {
+      await api.update_vocabulary(vocabText.value);
+      const state = await api.status();
+      if (state?.speakers) {
+        renderedSpeakerSignature = '';
+        renderSpeakers(state.speakers);
+      }
+    } catch {}
+  }, 260);
 }
 
 function refreshFileCountText() {
@@ -364,12 +480,13 @@ function applyUiLanguage(lang, persist = false) {
   }
 }
 
-function addCustomSpeakerRow(nameValue = '', timeValue = '', focus = false) {
+function addCustomSpeakerRow(nameValue = '', timeValue = '', focus = false, defaultTime = false) {
   const rowIndex = customSpeakersList.children.length;
   const [namePlaceholder, timePlaceholder] = tr('row_placeholders')[rowIndex] || tr('row_fallback');
 
   const row = document.createElement('div');
   row.className = 'hint-row';
+  if (defaultTime) row.dataset.defaultTime = 'true';
 
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
@@ -385,6 +502,9 @@ function addCustomSpeakerRow(nameValue = '', timeValue = '', focus = false) {
   timeInput.placeholder = timePlaceholder;
   timeInput.ariaLabel = tr('time_aria');
   timeInput.value = timeValue;
+  timeInput.addEventListener('input', () => {
+    delete row.dataset.defaultTime;
+  });
 
   const remove = document.createElement('button');
   remove.type = 'button';
@@ -397,7 +517,8 @@ function addCustomSpeakerRow(nameValue = '', timeValue = '', focus = false) {
       row.remove();
     } else {
       nameInput.value = '';
-      timeInput.value = '';
+      timeInput.value = '0:00';
+      row.dataset.defaultTime = 'true';
     }
     updateCustomCountBadge();
   });
@@ -419,11 +540,14 @@ function collectDiarizationOptions() {
     const speakers = Array.from(customSpeakersList.querySelectorAll('.hint-row')).map((row) => ({
       name: row.querySelector('.hint-name').value.trim(),
       time: row.querySelector('.hint-time').value.trim(),
-    })).filter((item) => item.name || item.time);
+      isDefaultTime: row.dataset.defaultTime === 'true',
+    })).filter((item) => item.name || (item.time && !item.isDefaultTime))
+      .map(({name, time}) => ({name, time}));
     return {
       enabled: true,
       style: 'custom',
       speakers,
+      allow_more: allowMoreSpeakers.checked,
       auto_detect_names: false,
     };
   }
@@ -469,6 +593,7 @@ function renderSpeakers(speakers) {
   const signature = speakers.map((item) => `${item.id}:${item.count}:${item.first_time}`).join('|');
   if (signature === renderedSpeakerSignature) return;
   renderedSpeakerSignature = signature;
+  sidebarOpen = true;
   sidebarMode = 'detected';
   tabDetected.textContent = tr('tab_detected')(speakers.length);
   const sources = tr('sources');
@@ -509,13 +634,23 @@ function renderSpeakers(speakers) {
 
 function updateDiarizeControls() {
   const locked = busy || phase === 'running';
-  const enabled = diarize.checked;
+  const speakersEnabled = diarize.checked;
   const hasDetected = detectedSpeakersCount > 0;
-  const showSidebar = enabled || hasDetected;
+  const vocabCount = countVocabEntries(vocabText.value);
+  const showSidebar = sidebarOpen;
   const isCustom = speakerStyle.value === 'custom';
-  const showingDetected = hasDetected && sidebarMode === 'detected';
 
-  diarize.disabled = locked;
+  if (sidebarMode === 'detected' && !hasDetected) {
+    sidebarMode = 'config';
+  }
+
+  inspectorBtn.disabled = locked;
+  inspectorBtn.setAttribute('aria-expanded', String(showSidebar));
+  inspectorBtn.dataset.active = String(speakersEnabled || vocabCount > 0);
+  badgeVoicesOn.hidden = !speakersEnabled;
+  badgeVocabCount.hidden = vocabCount === 0;
+  if (vocabCount > 0) badgeVocabCount.textContent = tr('vocab_pill')(vocabCount);
+
   diarizeSidebar.hidden = !showSidebar;
   appMain.classList.toggle('has-sidebar', showSidebar);
   workspace.classList.toggle('has-sidebar', showSidebar);
@@ -524,41 +659,71 @@ function updateDiarizeControls() {
     api.set_sidebar(showSidebar).catch(() => {});
   }
 
-  sidebarTabs.hidden = !hasDetected;
-  tabConfig.classList.toggle('active', !showingDetected);
-  tabDetected.classList.toggle('active', showingDetected);
-  tabConfig.setAttribute('aria-selected', String(!showingDetected));
-  tabDetected.setAttribute('aria-selected', String(showingDetected));
+  tabDetected.hidden = !hasDetected;
+  dotVoices.hidden = !speakersEnabled;
+  dotVocab.hidden = vocabCount === 0;
+
+  tabConfig.classList.toggle('active', sidebarMode === 'config');
+  tabDetected.classList.toggle('active', sidebarMode === 'detected');
+  tabVocab.classList.toggle('active', sidebarMode === 'vocab');
+  tabConfig.setAttribute('aria-selected', String(sidebarMode === 'config'));
+  tabDetected.setAttribute('aria-selected', String(sidebarMode === 'detected'));
+  tabVocab.setAttribute('aria-selected', String(sidebarMode === 'vocab'));
   tabConfig.disabled = locked;
   tabDetected.disabled = locked;
+  tabVocab.disabled = locked;
+  closeSidebarBtn.disabled = locked;
 
-  diarizeConfigView.hidden = showingDetected;
-  speakersEditor.hidden = !showingDetected;
-  customCountBadge.hidden = showingDetected || !isCustom;
+  diarizeConfigView.hidden = sidebarMode !== 'config';
+  speakersEditor.hidden = sidebarMode !== 'detected';
+  vocabView.hidden = sidebarMode !== 'vocab';
+
+  diarize.disabled = locked;
+  diarizeOptions.hidden = !speakersEnabled;
+  diarizeOffHelp.hidden = speakersEnabled;
+
+  if (speakersEnabled && isCustom) {
+    customCountBadge.hidden = false;
+    updateCustomCountBadge();
+  } else {
+    customCountBadge.hidden = true;
+  }
 
   speakerCountField.hidden = isCustom;
   autoNamesField.hidden = isCustom;
   autoNamesHelp.hidden = isCustom;
   customSpeakersSection.hidden = !isCustom;
 
-  speakerStyle.disabled = locked || !enabled;
-  speakerCount.disabled = locked || !enabled || isCustom;
-  autoNames.disabled = locked || !enabled || isCustom;
-  addSpeaker.disabled = locked || !enabled || !isCustom;
+  speakerStyle.disabled = locked || !speakersEnabled;
+  speakerCount.disabled = locked || !speakersEnabled || isCustom;
+  autoNames.disabled = locked || !speakersEnabled || isCustom;
+  addSpeaker.disabled = locked || !speakersEnabled || !isCustom;
+  allowMoreSpeakers.disabled = locked || !speakersEnabled || !isCustom;
   for (const control of customSpeakersList.querySelectorAll('input, button')) {
-    control.disabled = locked || !enabled || !isCustom;
+    control.disabled = locked || !speakersEnabled || !isCustom;
   }
+  vocabText.disabled = locked;
+  loadVocabFileBtn.disabled = locked;
+  clearVocabBtn.disabled = locked || !vocabText.value.trim();
   for (const input of speakersList.querySelectorAll('input')) {
     input.disabled = locked;
   }
 }
 
 function updateButtons() {
-  const locked = busy || phase === 'running';
+  const running = phase === 'running';
+  const locked = busy || running;
   choose.disabled = locked;
   const batch = files.length > 1;
-  start.disabled = locked || !files.length;
-  start.textContent = batch ? tr('start_batch') : tr('start_single');
+  start.classList.toggle('primary', !running);
+  start.classList.toggle('danger', running);
+  if (running) {
+    start.disabled = canceling;
+    start.textContent = canceling ? tr('canceling_btn') : tr('cancel_btn');
+  } else {
+    start.disabled = busy || !files.length;
+    start.textContent = batch ? tr('start_batch') : tr('start_single');
+  }
   save.hidden = batch;
   formatField.hidden = !batch;
   formatField.parentElement.classList.toggle('has-batch', batch);
@@ -621,6 +786,7 @@ document.addEventListener('drop', (event) => {
 function render(state) {
   renderQueue(state.results ?? []);
   phase = state.phase;
+  if (phase !== 'running') canceling = false;
   if (state.metal_available !== undefined) metalField.hidden = !state.metal_available;
   lastDevice = state.device || null;
   refreshDeviceText();
@@ -678,18 +844,58 @@ applyUiLanguage(detectInitialLang(), false);
 window.addEventListener('pywebviewready', () => {
   api = window.pywebview.api;
   if (!customSpeakersList.children.length) {
-    addCustomSpeakerRow();
+    addCustomSpeakerRow('', '0:00', false, true);
     addCustomSpeakerRow();
   }
+  const savedVocabText = loadVocabStorage();
+  if (savedVocabText) vocabText.value = savedVocabText;
+
   diarize.addEventListener('change', updateDiarizeControls);
+  inspectorBtn.addEventListener('click', () => {
+    sidebarOpen = !sidebarOpen;
+    if (sidebarOpen && detectedSpeakersCount > 0 && sidebarMode === 'config') {
+      sidebarMode = 'detected';
+    }
+    updateDiarizeControls();
+  });
+  closeSidebarBtn.addEventListener('click', () => {
+    sidebarOpen = false;
+    updateDiarizeControls();
+  });
+  vocabText.addEventListener('input', () => {
+    vocabFileName.textContent = '';
+    scheduleVocabSync();
+  });
+  loadVocabFileBtn.addEventListener('click', () => run(async () => {
+    if (typeof api.load_vocabulary_file !== 'function') return;
+    const loaded = await api.load_vocabulary_file();
+    if (!loaded) return;
+    if (loaded.error) {
+      showMessage(loaded.error, true);
+      return;
+    }
+    vocabText.value = loaded.text || '';
+    vocabFileName.textContent = loaded.name || '';
+    scheduleVocabSync();
+  }));
+  clearVocabBtn.addEventListener('click', () => {
+    vocabText.value = '';
+    vocabFileName.textContent = '';
+    scheduleVocabSync();
+  });
   speakerStyle.addEventListener('change', updateDiarizeControls);
   addSpeaker.addEventListener('click', () => addCustomSpeakerRow('', '', true));
+  allowMoreSpeakers.addEventListener('change', updateCustomCountBadge);
   tabConfig.addEventListener('click', () => {
     sidebarMode = 'config';
     updateDiarizeControls();
   });
   tabDetected.addEventListener('click', () => {
     sidebarMode = 'detected';
+    updateDiarizeControls();
+  });
+  tabVocab.addEventListener('click', () => {
+    sidebarMode = 'vocab';
     updateDiarizeControls();
   });
   applyUiLanguage(uiLang, false);
@@ -712,21 +918,48 @@ window.addEventListener('pywebviewready', () => {
       render(await api.status());
     }
   }));
-  start.addEventListener('click', () => run(async () => {
-    const useMetal = !metalField.hidden && metal.checked;
-    const diarization = collectDiarizationOptions();
-    if (await api.start(model.value, language.value, format.value, useMetal, diarization)) {
-      render({phase: 'running', message: tr('loading_whisper'), progress: null, device: useMetal ? 'mps' : 'cpu', speakers: []});
-      await poll();
+  start.addEventListener('click', async () => {
+    if (phase === 'running') {
+      if (canceling || typeof api.cancel !== 'function') return;
+      canceling = true;
+      updateButtons();
+      try {
+        const confirmed = await api.cancel(true);
+        if (!confirmed) {
+          canceling = false;
+          updateButtons();
+        }
+      } catch (error) {
+        canceling = false;
+        showMessage(error.message || String(error), true);
+        updateButtons();
+      }
+      return;
     }
-  }));
+    run(async () => {
+      const useMetal = !metalField.hidden && metal.checked;
+      const diarization = collectDiarizationOptions();
+      const vocabulary = collectVocabularyOptions();
+      if (await api.start(model.value, language.value, format.value, useMetal, diarization, vocabulary)) {
+        render({phase: 'running', message: tr('loading_whisper'), progress: null, device: useMetal ? 'mps' : 'cpu', speakers: []});
+        await poll();
+      }
+    });
+  });
   save.addEventListener('click', () => run(async () => {
     if (speakerSyncTimer) {
       clearTimeout(speakerSyncTimer);
       speakerSyncTimer = null;
     }
+    if (vocabSyncTimer) {
+      clearTimeout(vocabSyncTimer);
+      vocabSyncTimer = null;
+    }
     if (detectedSpeakersCount > 0) {
       await api.update_speakers(collectSpeakerEdits());
+    }
+    if (typeof api.update_vocabulary === 'function') {
+      await api.update_vocabulary(vocabText.value);
     }
     const result = await api.save();
     if (result?.error) showMessage(result.error, true);
